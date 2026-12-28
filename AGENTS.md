@@ -36,7 +36,7 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 
 ## Checks
 
-CI's test job is a placeholder, so run these locally and say which ones you ran:
+The GitHub Actions test job is a placeholder. A Buildkite functional-verify pipeline also reports on PRs, but it can show as passed while still blocked on a manual step, so a green check doesn't prove the modules were tested. Run these locally and say which ones you ran:
 
 ```bash
 terraform fmt -check -recursive
