@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Sets skip when a later merge's run already released this commit, which
-      # can happen when queued runs start out of order. Otherwise sets publish.
+      # Sets skip when another run already released this commit. Otherwise sets
+      # publish, and the commit to release.
       # Any error here fails the job, so nothing is published by mistake.
       - name: Decide whether to publish
         id: plan
@@ -69,6 +69,16 @@ jobs:
             exit 1
           fi
 
+          # Release everything merged so far, not only this commit. The default
+          # token can't tag an older commit once a workflow file has changed.
+          commit=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${GITHUB_SHA}...${commit}?per_page=1" --jq .status)
+          if [[ "${status}" != "ahead" && "${status}" != "identical" ]]; then
+            echo "::error::main (${commit}) doesn't contain this commit: ${status}"
+            exit 1
+          fi
+          echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
+
           no_release=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${pr}/labels" \
             --jq '.[].name | select(. == "no-release")')
           if [[ -n "${no_release}" ]]; then
@@ -85,6 +95,6 @@ jobs:
         with:
           config-name: create-release.yml
           publish: ${{ steps.plan.outputs.publish }}
-          # Release exactly this commit. Otherwise a PR merged while this runs
-          # would be tagged here without counting toward the version or notes.
-          commitish: ${{ github.sha }}
+          # A fixed commit, so a PR merged while this runs can't be tagged here
+          # without counting toward the version and notes. Its own run releases it.
+          commitish: ${{ steps.plan.outputs.commit }}
