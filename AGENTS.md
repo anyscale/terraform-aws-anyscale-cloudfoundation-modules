@@ -15,7 +15,7 @@ Terraform modules that build the AWS resources an Anyscale Cloud runs on. Custom
 
 - **This repository is public.** Never commit credentials, AWS account IDs, customer names, or real Anyscale cloud or organization IDs. Use placeholders such as `org_1234567890abcdef`. Keep agent and shard names out of code, commits, and PR text; the hero definitions themselves are the exception.
 - **Never run `terraform apply`, `terraform destroy`, or the script in `test/`** unless the maintainer asks for that specific run. They create real, billed AWS resources.
-- **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, and the PR's labels choose the version bump. Only the maintainer merges; never merge a PR, enable auto-merge, or push to `main`.
+- **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, unless the PR has the `no-release` label, which leaves it in a draft that the next release includes. The highest version label among the included PRs sets the version bump. Only the maintainer merges; never merge a PR, enable auto-merge, or push to `main`.
 - **Heroes open PRs for the maintainer to review.** The heroes in `.crystl/heroes/` may push feature branches and open PRs without asking; in a court, the hand does this for everyone. Never force-push. Other agents push only when the maintainer asks.
 
 ## Upgrade safety
@@ -34,16 +34,24 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 - Wire a new sub-module option all the way through: sub-module variable, root variable, root `main.tf`.
 - Variables need a type and a description that starts with `(Optional)` or `(Required)`; add an `ex:` block when the format isn't obvious.
 - Terraform combines the version constraints of every module it loads. When you raise a floor, check that the root, sub-modules, `examples/`, and `test/` still overlap.
-- README content between `BEGIN_TF_DOCS` and `END_TF_DOCS` is generated. Change the descriptions in the `.tf` files and regenerate; never edit it by hand.
+- README content between `BEGIN_TF_DOCS` and `END_TF_DOCS` is generated. Change the descriptions in the `.tf` files and regenerate with terraform-docs 0.25.1, the version CI uses; never edit it by hand.
 
 ## Checks
 
-GitHub Actions runs `fmt`, and `validate` on every configuration, for each PR. The Buildkite check isn't fully set up yet, so ignore its result. Run these locally before pushing and say which ones you ran:
+GitHub Actions runs these for each PR. The Buildkite check isn't fully set up yet, so ignore its result.
+
+- `fmt`, `validate` on every configuration, `tflint`, and a check that the generated README sections are current. These also run weekly, to catch breaking Terraform and provider releases.
+- `actionlint` and `zizmor`, when `.github/` changes.
+- A release label check. **Every PR needs a release label:** `no-release`, or one that `.github/create-release.yml` lists under a `version-resolver` entry, such as `bug`, `enhancement`, or `documentation`. The labeler doesn't always add one (module changes only get `terraform`), so set it yourself.
+
+Run these locally before pushing and say which ones you ran:
 
 ```bash
 terraform fmt -check -recursive
 terraform init -backend=false && terraform validate   # in the root, each module you touched, and an affected example
-pre-commit run --files <changed files>                # needs tflint, terraform-docs, trivy, and checkov
+tflint --init --config="$PWD/.tflint.hcl" && tflint --recursive --config="$PWD/.tflint.hcl"
+terraform-docs -c .terraform-docs.yml --output-mode inject --output-file README.md <directory>   # for each module or example you changed
+pre-commit run --files <changed files>                # setup and required tools: see .pre-commit-config.yaml
 ```
 
 <!-- crystl-cli:begin v2.338.0 -->

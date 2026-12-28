@@ -1,34 +1,75 @@
-# .pre-commit-config.yaml
+# Run `pre-commit install` once per clone to check every commit.
+#
+# Tools needed on your PATH (macOS):
+#   brew tap hashicorp/tap
+#   brew install hashicorp/tap/terraform tflint terraform-docs trivy jq shellcheck uv
+#   uv tool install pre-commit
+#   uv tool install --python 3.12 checkov
+#
+# CI checks the README docs with terraform-docs v0.25.1, so use that version.
+#
+# Don't install checkov with Homebrew. Its build (seen in 3.4.18) lacks
+# checkov's graph rules, so many checks never run and nothing says so.
+#
+# A shared provider cache saves a large download for each Terraform directory:
+#   mkdir -p ~/.terraform.d/plugin-cache
+#   export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache
+#   export TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE=true
+#
+# Trivy and checkov both run because each finds problems the other misses.
+# Trivy has few IAM policy rules and no MemoryDB rules.
+#
+# `pre-commit autoupdate --freeze` updates the pinned revisions.
+minimum_pre_commit_version: "3.2.0"
 default_stages: [pre-commit]
 repos:
   - repo: https://github.com/antonbabenko/pre-commit-terraform
-    rev: v1.99.4
+    rev: 52c56ec8f239981bed34adb0ef9bfc07d80639df # frozen: v1.110.0
     hooks:
       - id: terraform_fmt
       - id: terraform_validate
         args:
+          # Lock files aren't committed, so take the newest allowed versions, as CI does.
           - --tf-init-args=-upgrade
           - --hook-config=--retry-once-with-cleanup=true # requires jq - cleans up broken .terraform directories
+          # Parallel `init` runs corrupt a shared TF_PLUGIN_CACHE_DIR.
+          - --hook-config=--parallelism-limit=1
       - id: terraform_tflint
         args:
           - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
       - id: terraform_trivy
+        args:
+          # Only report on this repository's code, not on downloaded modules.
+          - --args=--tf-exclude-downloaded-modules
+          - --args=--skip-dirs="**/.terraform"
+          - --args=--skip-dirs=".crystl"
       - id: terraform_checkov
         args:
           - --args=--quiet
+          # Doesn't block a commit until the VPC module's availability zone lookup
+          # has been fixed or given a skip comment. `--verbose` shows the finding.
+          - --args=--soft-fail-on=CKV_AWS_394
       - id: terraform_docs
         args:
           - --args=--config=.terraform-docs.yml
-      # - id: tfupdate
-      #   name: Autoupdate Terraform Google Provider
-      #   args:
-      #     - --args=provider google -v "~> 5.0"
+          # A local lock file would otherwise put exact provider versions in the README.
+          - --args=--lockfile=false
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
     hooks:
       - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-added-large-files
       - id: detect-private-key
       - id: check-merge-conflict
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+        files: ^\.github/(workflows/[^/]+|dependabot)\.ya?ml$

@@ -5,6 +5,10 @@ on:
     branches: [ "main", "develop" ]
   pull_request:
     branches: [ "main" ]
+  # Weekly, so a new Terraform or AWS provider release that breaks the modules
+  # is noticed without waiting for a PR.
+  schedule:
+    - cron: "23 13 * * 1"
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
@@ -15,6 +19,7 @@ jobs:
   terraform-fmt:
     name: Terraform fmt
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +35,7 @@ jobs:
   terraform-validate:
     name: Terraform validate (${{ matrix.terraform }})
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -65,5 +71,62 @@ jobs:
           done < <(git ls-files '*.tf' | xargs -n1 dirname | sort -u)
           if [[ "${#failed[@]}" -gt 0 ]]; then
             printf '::error::Failed in %s\n' "${failed[@]}"
+            exit 1
+          fi
+
+  tflint:
+    name: tflint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          # Dependabot doesn't update this pin.
+          tflint_version: v0.66.0
+      - name: Install TFLint plugins
+        env:
+          # Avoids the API rate limit for anonymous plugin downloads.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tflint --init --config="${GITHUB_WORKSPACE}/.tflint.hcl"
+      - name: Lint every module
+        run: tflint --recursive --config="${GITHUB_WORKSPACE}/.tflint.hcl"
+
+  terraform-docs:
+    name: Terraform docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Dependabot doesn't update this pin. Change the version and checksum together.
+      - name: Install terraform-docs
+        env:
+          VERSION: "0.25.1"
+          SHA256: 246f1a3211c9dbbed4c4af82b856dbd40acda78816ac8cdb5203c2869b659c76
+        run: |
+          archive="terraform-docs-v${VERSION}-linux-amd64.tar.gz"
+          cd "${RUNNER_TEMP}"
+          curl -sSfLO "https://github.com/terraform-docs/terraform-docs/releases/download/v${VERSION}/${archive}"
+          echo "${SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "${archive}" terraform-docs
+      - name: Check the generated README sections
+        run: |
+          # --output-check does nothing without --output-file.
+          args=(--config .terraform-docs.yml --output-mode inject --output-file README.md)
+          failed=()
+          while IFS= read -r readme; do
+            dir=$(dirname "${readme}")
+            "${RUNNER_TEMP}/terraform-docs" "${args[@]}" --output-check "${dir}" || failed+=("${dir}")
+          done < <(git grep -l BEGIN_TF_DOCS -- '*README.md')
+          if [[ "${#failed[@]}" -gt 0 ]]; then
+            echo "::error::Out of date README.md in: ${failed[*]}"
+            echo "Regenerate each with terraform-docs ${args[*]} <directory>"
             exit 1
           fi

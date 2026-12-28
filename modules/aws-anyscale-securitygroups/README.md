@@ -9,15 +9,15 @@ This sub-module creates the default Security Group resources needed for Anyscale
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 5.0, < 7.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 5.100.0 |
+| ---- | ------- |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 5.0, < 7.0 |
 
 ## Modules
 
@@ -26,7 +26,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [aws_security_group.anyscale_security_group](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_security_group.machine_pool](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group) | resource |
 | [aws_security_group_rule.egress_all_allowed](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/security_group_rule) | resource |
@@ -42,7 +42,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | (Required) The ID of the VPC where the Security Group needs to be created. | `string` | n/a | yes |
 | <a name="input_allow_all_egress"></a> [allow\_all\_egress](#input\_allow\_all\_egress) | (Optional) Determines of egress to all on cidr range 0.0.0.0/0 is allowed.<br/><br/>Changing this may have unintended consequences.<br/><br/>ex:<pre>allow_all_egress = true</pre> | `bool` | `true` | no |
 | <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Optional) Anyscale Cloud ID. Default is `null`. | `string` | `null` | no |
@@ -73,7 +73,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_machine_pool_security_group_arn"></a> [machine\_pool\_security\_group\_arn](#output\_machine\_pool\_security\_group\_arn) | The ARN of the machine pool security group |
 | <a name="output_machine_pool_security_group_id"></a> [machine\_pool\_security\_group\_id](#output\_machine\_pool\_security\_group\_id) | The ID of the machine pool security group |
 | <a name="output_machine_pool_security_group_name"></a> [machine\_pool\_security\_group\_name](#output\_machine\_pool\_security\_group\_name) | The name of the machine pool security group |
