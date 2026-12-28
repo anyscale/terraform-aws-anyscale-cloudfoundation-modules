@@ -1,49 +1,64 @@
 name-template: "v$RESOLVED_VERSION"
 tag-template: "v$RESOLVED_VERSION"
 version-template: "$MAJOR.$MINOR.$PATCH"
-version-resolver:
-  major:
-    labels:
-      - "major"
-  minor:
-    labels:
-      - "minor"
-      - "enhancement"
-  patch:
-    labels:
-      - "auto-update"
-      - "patch"
-      - "fix"
-      - "bugfix"
-      - "bug"
-      - "hotfix"
-      - "documentation"
-      - "examples"
-      - "unittests"
-      - "github"
-  default: "minor"
-
 categories:
+  # Release notes sections. A PR in one of these counts as at least a patch.
   - title: "🚀 Enhancements"
-    labels:
-      - "enhancement"
-      - "patch"
+    when:
+      labels:
+        - "enhancement"
+        - "patch"
   - title: "🐛 Bug Fixes"
-    labels:
-      - "fix"
-      - "bugfix"
-      - "bug"
-      - "hotfix"
+    when:
+      labels:
+        - "fix"
+        - "bugfix"
+        - "bug"
+        - "hotfix"
   - title: "📚 Documentation/Examples"
-    labels:
-      - "documentation"
-      - "examples"
+    when:
+      labels:
+        - "documentation"
+        - "examples"
   - title: "Github Chores"
-    labels:
-      - "github"
-# - title: 'Automatic Updates'
-#   labels:
-#   - 'auto-update'
+    when:
+      labels:
+        - "github"
+  # - title: "Automatic Updates"
+  #   when:
+  #     labels:
+  #       - "auto-update"
+
+  # Version bump. The highest match across all included PRs wins. The "Release
+  # label" check in workflows/labeler.yml reads its labels from these entries.
+  - type: "version-resolver"
+    semver-increment: "major"
+    when:
+      labels:
+        - "major"
+  - type: "version-resolver"
+    semver-increment: "minor"
+    when:
+      labels:
+        - "minor"
+        - "enhancement"
+  - type: "version-resolver"
+    semver-increment: "patch"
+    when:
+      labels:
+        - "auto-update"
+        - "patch"
+        - "fix"
+        - "bugfix"
+        - "bug"
+        - "hotfix"
+        - "documentation"
+        - "examples"
+        - "unittests"
+        - "github"
+  # Used only when no PR has any of the labels above.
+  - type: "version-resolver"
+    semver-increment: "minor"
 
 change-template: |
   <details>

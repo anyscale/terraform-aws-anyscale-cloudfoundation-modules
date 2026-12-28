@@ -34,15 +34,23 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 - Wire a new sub-module option all the way through: sub-module variable, root variable, root `main.tf`.
 - Variables need a type and a description that starts with `(Optional)` or `(Required)`; add an `ex:` block when the format isn't obvious.
 - Terraform combines the version constraints of every module it loads. When you raise a floor, check that the root, sub-modules, `examples/`, and `test/` still overlap.
-- README content between `BEGIN_TF_DOCS` and `END_TF_DOCS` is generated. Change the descriptions in the `.tf` files and regenerate; never edit it by hand.
+- README content between `BEGIN_TF_DOCS` and `END_TF_DOCS` is generated. Change the descriptions in the `.tf` files and regenerate with terraform-docs 0.25.1, the version CI uses; never edit it by hand.
 
 ## Checks
 
-GitHub Actions runs `fmt`, and `validate` on every configuration, for each PR. The Buildkite check isn't fully set up yet, so ignore its result. Run these locally before pushing and say which ones you ran:
+GitHub Actions runs these for each PR. The Buildkite check isn't fully set up yet, so ignore its result.
+
+- `fmt`, `validate` on every configuration, `tflint`, and a check that the generated README sections are current. These also run weekly, to catch breaking Terraform and provider releases.
+- `actionlint` and `zizmor`, when `.github/` changes.
+- A release label check. **Every PR needs a release label:** `no-release`, or one that `.github/create-release.yml` lists under a `version-resolver` entry, such as `bug`, `enhancement`, or `documentation`. The labeler doesn't always add one (module changes only get `terraform`), so set it yourself.
+
+Run these locally before pushing and say which ones you ran:
 
 ```bash
 terraform fmt -check -recursive
 terraform init -backend=false && terraform validate   # in the root, each module you touched, and an affected example
+tflint --init --config="$PWD/.tflint.hcl" && tflint --recursive --config="$PWD/.tflint.hcl"
+terraform-docs -c .terraform-docs.yml --output-mode inject --output-file README.md <directory>   # for each module or example you changed
 pre-commit run --files <changed files>                # needs tflint, terraform-docs, trivy, and checkov
 ```
 

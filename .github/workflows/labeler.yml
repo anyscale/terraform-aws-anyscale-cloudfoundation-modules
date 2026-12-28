@@ -1,17 +1,23 @@
 name: "Pull Request Labeler"
 on:
-  - pull_request
+  pull_request:
+    # labeled and unlabeled re-run the release label check.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions: read-all
 
 jobs:
   add-label:
     # Fork PRs get a read-only token and can't be labeled, so label those by hand.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Skipped on label changes, so a label removed by hand isn't added back.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.action != 'labeled' && github.event.action != 'unlabeled'
     permissions:
       contents: read
       pull-requests: write
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
         with:
@@ -19,3 +25,43 @@ jobs:
           configuration-path: ".github/labeler.yml"
           # Off, so labels added by hand stay: they choose the release version.
           sync-labels: false
+
+  # Lives here rather than in its own workflow: labels added above don't start
+  # other workflows, so the check has to run after add-label.
+  release-label:
+    name: Release label
+    needs: add-label
+    # Also run when add-label is skipped or fails.
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout the release config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/create-release.yml
+          sparse-checkout-cone-mode: false
+      - name: Require a release label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          allowed=$(yq '.categories[] | select(.type == "version-resolver") | .when.labels[]' .github/create-release.yml)
+          if [[ -z "${allowed}" ]]; then
+            echo "::error::Found no version-resolver labels in .github/create-release.yml."
+            exit 1
+          fi
+          allowed+=$'\nno-release'
+
+          # Read live: the event payload predates the labels add-label applied.
+          labels=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq '.[].name')
+          if grep -qxFf <(echo "${allowed}") <<< "${labels}"; then
+            echo "Found a release label."
+          else
+            echo "::error::Add one of these labels: $(echo "${allowed}" | paste -sd ' ' -). With no version label, release-drafter would publish a minor release."
+            exit 1
+          fi

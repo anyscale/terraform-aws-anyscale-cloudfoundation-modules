@@ -19,6 +19,7 @@ jobs:
   release-dry-run:
     name: Release dry run
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # Keep this on the same version as create-release.yml. Dependabot updates
       # both together.
