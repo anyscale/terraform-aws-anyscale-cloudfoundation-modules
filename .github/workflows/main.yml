@@ -8,16 +8,62 @@ on:
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-permissions: read-all
+permissions:
+  contents: read
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
-  # This workflow contains a single job called "build"
-  unit-tests:
+  terraform-fmt:
+    name: Terraform fmt
     runs-on: ubuntu-latest
-    name: Terraform Unit Tests
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Run unit tests
-        run: echo "Unit tests (not active)"
+        with:
+          persist-credentials: false
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Check formatting
+        run: terraform fmt -check -diff -recursive
+
+  terraform-validate:
+    name: Terraform validate (${{ matrix.terraform }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version the modules support, and the newest release.
+        terraform: ["1.9.0", "latest"]
+    env:
+      # Lock files aren't committed, so the cache needs the second setting to be used.
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ matrix.terraform }}
+          terraform_wrapper: false
+      # Covers the root module, sub-modules, examples, and test configurations.
+      # Nothing here needs AWS credentials or creates resources.
+      - name: Init and validate every configuration
+        run: |
+          mkdir -p "${TF_PLUGIN_CACHE_DIR}"
+          failed=()
+          while IFS= read -r dir; do
+            echo "::group::${dir}"
+            if ! terraform -chdir="${dir}" init -backend=false -input=false ||
+              ! terraform -chdir="${dir}" validate; then
+              failed+=("${dir}")
+            fi
+            echo "::endgroup::"
+          done < <(git ls-files '*.tf' | xargs -n1 dirname | sort -u)
+          if [[ "${#failed[@]}" -gt 0 ]]; then
+            printf '::error::Failed in %s\n' "${failed[@]}"
+            exit 1
+          fi
