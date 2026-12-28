@@ -77,6 +77,7 @@ module "aws_anyscale_s3" {
   anyscale_cloud_id      = var.anyscale_cloud_id
   anyscale_bucket_name   = local.s3_bucket_name
   anyscale_bucket_prefix = local.s3_bucket_prefix
+  bucket_namespace       = var.anyscale_s3_bucket_namespace
   server_side_encryption = var.anyscale_s3_server_side_encryption
   force_destroy          = var.anyscale_s3_force_destroy
   lifecycle_rule         = var.anyscale_s3_lifecycle_rule
@@ -238,6 +239,8 @@ module "aws_anyscale_securitygroup_self" {
 
   security_group_name                       = local.security_group_name
   security_group_name_prefix                = local.security_group_name_prefix
+  allow_all_egress                          = true
+  egress_to_self                            = [{ rule = "all-all" }]
   ingress_from_cidr_map                     = local.ingress_from_cidr_range_override_defined ? var.security_group_override_ingress_from_cidr_map : local.ingress_cidr_block_defined ? local.ingress_from_cidr_map : []
   ingress_with_existing_security_groups_map = var.security_group_ingress_with_existing_security_groups_map
 

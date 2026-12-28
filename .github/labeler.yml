@@ -2,19 +2,29 @@
 # "dependencies" label for any changes in dependency files
 # Add 'repo' label to any root file changes
 documentation:
-  - examples/**/*
-  - README.md
+  - changed-files:
+      - any-glob-to-any-file:
+          - examples/**/*
+          - README.md
 
 examples:
-  - examples/**/*
+  - changed-files:
+      - any-glob-to-any-file:
+          - examples/**/*
 
 terraform:
-  - "*.tf"
-  - modules/**/*
+  - changed-files:
+      - any-glob-to-any-file:
+          - "*.tf"
+          - modules/**/*
 
 unittests:
-  - test/**/*
-  - modules/**/test/*
+  - changed-files:
+      - any-glob-to-any-file:
+          - test/**/*
+          - modules/**/test/*
 
 github:
-  - .github/**/*
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/**/*

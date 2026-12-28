@@ -1,0 +1,25 @@
+{
+  "profiles": {
+    "default": {
+      "goal": "Standing purpose, not a task: keep the Anyscale AWS Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, then wait for the maintainer to give you work.",
+      "officers": []
+    },
+    "full": {
+      "goal": "Standing purpose, not a task: keep the Anyscale AWS Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, then wait for the maintainer to give you work.",
+      "officers": [
+        {
+          "hero": "aws-architect",
+          "charge": "Own the module interface and upgrade path: when the hand sends a change, classify what existing users will see in terraform plan"
+        },
+        {
+          "hero": "aws-scribe",
+          "charge": "When the hand sends a change, keep the READMEs, changelog, examples, and upgrade notes in step with it"
+        },
+        {
+          "hero": "aws-crossreview",
+          "charge": "When the hand sends a branch, give it an independent, advisory review before the hand opens the PR"
+        }
+      ]
+    }
+  }
+}
