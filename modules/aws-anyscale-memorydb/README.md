@@ -15,7 +15,7 @@ Enabling this submodule will increase the deployment time for these modules - th
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 5.0, < 7.0 |
 | <a name="requirement_random"></a> [random](#requirement\_random) | ~> 3.0 |
@@ -23,9 +23,9 @@ Enabling this submodule will increase the deployment time for these modules - th
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | 5.100.0 |
-| <a name="provider_random"></a> [random](#provider\_random) | 3.7.2 |
+| ---- | ------- |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 5.0, < 7.0 |
+| <a name="provider_random"></a> [random](#provider\_random) | ~> 3.0 |
 
 ## Modules
 
@@ -34,7 +34,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [aws_memorydb_acl.anyscale_memorydb](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/memorydb_acl) | resource |
 | [aws_memorydb_cluster.anyscale_memorydb](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/memorydb_cluster) | resource |
 | [aws_memorydb_parameter_group.anyscale_memorydb](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/memorydb_parameter_group) | resource |
@@ -45,7 +45,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_memorydb_security_group_ids"></a> [memorydb\_security\_group\_ids](#input\_memorydb\_security\_group\_ids) | (Required) A list of security group IDs<br/><br/>This should be existing Security Group IDs or from the `aws-anyscale-securitygroups` sub module. These security groups will be associated with the MemoryDB cluster.<br/><br/>ex:<pre>memorydb_security_group_ids = [<br/>  "sg-1234567890",<br/>  "sg-0987654321"<br/>]</pre> | `list(string)` | n/a | yes |
 | <a name="input_memorydb_subnet_ids"></a> [memorydb\_subnet\_ids](#input\_memorydb\_subnet\_ids) | (Required) A list of subnet IDs<br/><br/>This should be existing Subnet IDs or from the `aws-anyscale-vpc` sub module. These subnets will be associated with the MemoryDB subnet group.<br/><br/>ex:<pre>memorydb_subnet_ids = [<br/>  "subnet-1234567890",<br/>  "subnet-0987654321"<br/>]</pre> | `list(string)` | n/a | yes |
 | <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Optional) Anyscale Cloud ID.<br/><br/>Used in Tags and Permissions.<br/><br/>ex:<pre>anyscale_cloud_id = "cld_1234567890"</pre> | `string` | `null` | no |
@@ -94,7 +94,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_memorydb_acl_arn"></a> [memorydb\_acl\_arn](#output\_memorydb\_acl\_arn) | The ARN of the MemoryDB ACL |
 | <a name="output_memorydb_acl_id"></a> [memorydb\_acl\_id](#output\_memorydb\_acl\_id) | Name of the MemoryDB ACL |
 | <a name="output_memorydb_cluster_arn"></a> [memorydb\_cluster\_arn](#output\_memorydb\_cluster\_arn) | MemoryDB Cluster ARN |

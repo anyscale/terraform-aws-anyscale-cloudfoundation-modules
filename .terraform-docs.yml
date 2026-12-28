@@ -1,4 +1,8 @@
 formatter: md
+settings:
+  # Lock files aren't committed. Reading one would write exact provider versions
+  # that CI, which has no lock files, then reports as out of date.
+  lockfile: false
 sort:
   enabled: true
   by: required
