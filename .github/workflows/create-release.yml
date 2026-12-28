@@ -1,8 +1,9 @@
 name: create-release
 
+# Runs on the push that a merge makes, not on the PR's "closed" event: for a PR
+# from a fork, that event only gets a read-only token and can't create a release.
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches:
       - main
 
@@ -11,7 +12,6 @@ permissions:
 
 jobs:
   create_release:
-    if: github.event.pull_request.merged == true
     # One release at a time. queue: max keeps every waiting run (up to 100), so a
     # later merge can't cancel a run that should publish.
     concurrency:
@@ -25,53 +25,66 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # An earlier run can release this merge too: two PRs merge close together,
-      # or queued runs start out of order. Running again would then publish an
-      # empty "No changes" minor release. Any error here fails the job.
-      - name: Check whether this merge is already released
-        id: released
+      # Sets skip when a later merge's run already released this commit, which
+      # can happen when queued runs start out of order. Otherwise sets publish.
+      # Any error here fails the job, so nothing is published by mistake.
+      - name: Decide whether to publish
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          if [[ ! "${MERGE_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::The event has no merge commit SHA."
+          # The highest version, which is also the one release-drafter starts from.
+          releases=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select((.draft or .prerelease) | not) | .tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))')
+          tag=$(sort -V <<< "${releases}" | tail -n 1)
+          if [[ -z "${tag}" ]]; then
+            echo "::error::Found no published release to compare with."
             exit 1
           fi
 
-          # Empty when the repository has no release yet.
-          # shellcheck disable=SC2016 # $owner and $name are GraphQL variables.
-          tag=$(gh api graphql \
-            -f owner="${GITHUB_REPOSITORY%/*}" \
-            -f name="${GITHUB_REPOSITORY#*/}" \
-            -f query='query($owner: String!, $name: String!) {
-              repository(owner: $owner, name: $name) { latestRelease { tagName } }
-            }' \
-            --jq '.data.repository.latestRelease.tagName // ""')
-          if [[ -z "${tag}" ]]; then
-            echo "No release yet."
-            exit 0
-          fi
-
-          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${tag}...${MERGE_SHA}?per_page=1" --jq .status)
+          status=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${tag}...${GITHUB_SHA}?per_page=1" --jq .status)
           case "${status}" in
             identical | behind)
-              echo "::notice::${tag} already includes this merge, so there is nothing to do."
+              echo "::notice::${tag} already includes this commit, so there is nothing to do."
               echo "skip=true" >> "${GITHUB_OUTPUT}"
+              exit 0
               ;;
-            ahead | diverged)
-              echo "This merge is not in ${tag} yet."
-              ;;
+            ahead) ;;
             *)
-              echo "::error::Unexpected compare status: ${status}"
+              echo "::error::Unexpected comparison with ${tag}: ${status}"
               exit 1
               ;;
           esac
 
-      # Adds the merged PR to the draft release, then publishes it unless the PR
-      # has the no-release label.
+          # GitHub can take a few seconds to link a new commit to its PR.
+          pr=""
+          for _ in 1 2 3 4 5 6; do
+            pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+              --jq '[.[] | select(.merged_at != null and .merge_commit_sha == env.GITHUB_SHA)][0].number // ""')
+            [[ -n "${pr}" ]] && break
+            sleep 5
+          done
+          if [[ -z "${pr}" ]]; then
+            echo "::error::Found no merged PR for ${GITHUB_SHA}."
+            exit 1
+          fi
+
+          no_release=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${pr}/labels" \
+            --jq '.[].name | select(. == "no-release")')
+          if [[ -n "${no_release}" ]]; then
+            echo "publish=false" >> "${GITHUB_OUTPUT}"
+            echo "PR #${pr} has the no-release label: updating the draft only."
+          else
+            echo "publish=true" >> "${GITHUB_OUTPUT}"
+            echo "PR #${pr}: publishing a release."
+          fi
+
+      # Adds the merged PRs to the draft release, then publishes it if asked to.
       - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
-        if: steps.released.outputs.skip != 'true'
+        if: steps.plan.outputs.skip != 'true'
         with:
-          publish: ${{ !contains(github.event.pull_request.labels.*.name, 'no-release') }}
           config-name: create-release.yml
+          publish: ${{ steps.plan.outputs.publish }}
+          # Release exactly this commit. Otherwise a PR merged while this runs
+          # would be tagged here without counting toward the version or notes.
+          commitish: ${{ github.sha }}
