@@ -1,0 +1,24 @@
+version: 2
+updates:
+  # Keeps the SHA-pinned actions in .github/workflows/ current. Dependabot
+  # updates the pinned SHA and its version comment together.
+  #
+  # Terraform is left out on purpose: raising a Terraform or provider version
+  # floor affects everyone who uses these modules, so it needs a reviewed change.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    # no-release: create-release.yml skips publishing a version for these PRs.
+    labels:
+      - "github"
+      - "no-release"
+    schedule:
+      interval: "weekly"
+    # Wait a week after a release before proposing it.
+    cooldown:
+      default-days: 7
+    # Minor and patch updates share one PR; each major gets its own.
+    groups:
+      actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
