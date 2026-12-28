@@ -1,11 +1,13 @@
 name: "Pull Request Labeler"
 on:
-  - pull_request_target
+  - pull_request
 
 permissions: read-all
 
 jobs:
   add-label:
+    # Fork PRs get a read-only token and can't be labeled, so label those by hand.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       pull-requests: write
@@ -15,4 +17,6 @@ jobs:
         with:
           repo-token: "${{ secrets.GITHUB_TOKEN }}"
           configuration-path: ".github/labeler.yml"
-          sync-labels: true
+          # Off, so labels added by hand stay: they choose the release version.
+          # Must be empty, because labeler v4 treats the text "false" as on.
+          sync-labels: ""
