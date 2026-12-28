@@ -51,7 +51,7 @@ terraform fmt -check -recursive
 terraform init -backend=false && terraform validate   # in the root, each module you touched, and an affected example
 tflint --init --config="$PWD/.tflint.hcl" && tflint --recursive --config="$PWD/.tflint.hcl"
 terraform-docs -c .terraform-docs.yml --output-mode inject --output-file README.md <directory>   # for each module or example you changed
-pre-commit run --files <changed files>                # needs tflint, terraform-docs, trivy, and checkov
+pre-commit run --files <changed files>                # setup and required tools: see .pre-commit-config.yaml
 ```
 
 <!-- crystl-cli:begin v2.338.0 -->

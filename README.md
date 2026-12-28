@@ -128,7 +128,7 @@ anyscale cloud register --provider aws \
 
 ### Cloud Resource Creation Command
 
-All example modules now include an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds. 
+All example modules now include an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds.
 
 Once a Cloud is initialized using `anyscale cloud register`, additional resources can be added using the following command:
 
