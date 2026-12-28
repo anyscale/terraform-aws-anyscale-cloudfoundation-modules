@@ -56,18 +56,24 @@ jobs:
               ;;
           esac
 
-          # GitHub can take a few seconds to link a new commit to its PR.
-          pr=""
-          for _ in 1 2 3 4 5 6; do
-            pr=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
-              --jq '[.[] | select(.merged_at != null and .merge_commit_sha == env.GITHUB_SHA)][0].number // ""')
-            [[ -n "${pr}" ]] && break
-            sleep 5
-          done
-          if [[ -z "${pr}" ]]; then
-            echo "::error::Found no merged PR for ${GITHUB_SHA}."
-            exit 1
-          fi
+          # Prints the number of the merged PR that made a commit. GitHub can take
+          # a few seconds to link them.
+          merged_pr() {
+            local number
+            for _ in 1 2 3 4 5 6; do
+              number=$(sha="$1" gh api "repos/${GITHUB_REPOSITORY}/commits/$1/pulls" \
+                --jq '[.[] | select(.merged_at != null and .merge_commit_sha == env.sha)][0].number // ""') || return 1
+              if [[ -n "${number}" ]]; then
+                echo "${number}"
+                return
+              fi
+              sleep 5
+            done
+            echo "::error::Found no merged PR for $1." >&2
+            return 1
+          }
+
+          pr=$(merged_pr "${GITHUB_SHA}")
 
           # Release everything merged so far, not only this commit. The default
           # token can't tag an older commit once a workflow file has changed.
@@ -77,6 +83,9 @@ jobs:
             echo "::error::main (${commit}) doesn't contain this commit: ${status}"
             exit 1
           fi
+          # Until the newest commit is linked to its PR, release-drafter would leave
+          # that PR out of the version and notes.
+          merged_pr "${commit}" > /dev/null
           echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
 
           no_release=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${pr}/labels" \
