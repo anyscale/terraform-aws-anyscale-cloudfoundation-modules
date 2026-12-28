@@ -68,8 +68,8 @@ if [[ -n "${foreign}" ]]; then
 fi
 
 # The court's shards, as "id name" lines: the crown, the hand, and officers
-# that were seated or that the hand started. Heroes you summoned yourself and
-# isolated worktrees don't match.
+# that were seated or that the hand started. Any crown or hand matches, even one
+# you summoned yourself. Other heroes you summoned and isolated worktrees don't.
 SEATS="$(jq -r --slurpfile court "${COURT_JSON}" '
   [$court[0].profiles[].officers[].hero] as $officers
   | .[]
