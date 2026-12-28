@@ -1,4 +1,7 @@
 *
 !.gitignore
+!court.json
 !heroes/
 !heroes/**
+!scripts/
+!scripts/**

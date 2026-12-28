@@ -9,12 +9,14 @@ Terraform modules that build the AWS resources an Anyscale Cloud runs on. Custom
 - `examples/`: complete configurations customers copy.
 - `test/`: end-to-end configurations and a Python script that registers a real Anyscale Cloud.
 - `.crystl/heroes/`: agent role definitions.
+- `.crystl/scripts/court-up.sh`: starts, restarts, or stops the Crystl Court defined in `.crystl/court.json`.
 
 ## Always follow
 
 - **This repository is public.** Never commit credentials, AWS account IDs, customer names, or real Anyscale cloud or organization IDs. Use placeholders such as `org_1234567890abcdef`. Keep agent and shard names out of code, commits, and PR text; the hero definitions themselves are the exception.
 - **Never run `terraform apply`, `terraform destroy`, or the script in `test/`** unless the maintainer asks for that specific run. They create real, billed AWS resources.
-- **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, and the PR's labels choose the version bump. Pushing and merging are the maintainer's call.
+- **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, and the PR's labels choose the version bump. Only the maintainer merges; never merge a PR, enable auto-merge, or push to `main`.
+- **Heroes open PRs for the maintainer to review.** The heroes in `.crystl/heroes/` may push feature branches and open PRs without asking; in a court, the hand does this for everyone. Never force-push. Other agents push only when the maintainer asks.
 
 ## Upgrade safety
 
