@@ -14,7 +14,7 @@ jobs:
       # write permission is required to create a github release
       contents: write
     steps:
-      - uses: cloudposse/actions/github/branch-cleanup@0.28.0
+      - uses: cloudposse/actions/github/branch-cleanup@6419cd0f9c58d32f22e2b050613604a07527bd08 # 0.28.0
         env:
           GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
           NO_BRANCH_DELETED_EXIT_CODE: 0
