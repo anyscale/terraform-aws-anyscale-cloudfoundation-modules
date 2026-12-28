@@ -38,7 +38,7 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 
 ## Checks
 
-The GitHub Actions test job is a placeholder. The Buildkite check isn't fully set up yet, so ignore its result. Run these locally and say which ones you ran:
+GitHub Actions runs `fmt`, and `validate` on every configuration, for each PR. The Buildkite check isn't fully set up yet, so ignore its result. Run these locally before pushing and say which ones you ran:
 
 ```bash
 terraform fmt -check -recursive

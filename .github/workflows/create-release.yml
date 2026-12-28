@@ -1,14 +1,12 @@
 name: create-release
 
 on:
-  push:
-    # branches to consider in the event; optional, defaults to all
-    branches:
-      - main
   # pull_request event is required only for autolabeler
   pull_request:
     # Only following types are handled by the action, but one can default to all as well
     types: [closed]
+    branches:
+      - main
   # pull_request_target event is required for autolabeler to support PRs from forks
   # pull_request_target:
   #   types: [opened, reopened, synchronize]
@@ -27,17 +25,11 @@ jobs:
       pull-requests: write
     runs-on: ubuntu-latest
     steps:
-      # Get PR from merged commit to main
-      - uses: actions-ecosystem/action-get-merged-pull-request@59afe90821bb0b555082ce8ff1e36b03f91553d9 # v1.0.1
-        id: get-merged-pull-request
-        with:
-          github_token: "${{ secrets.GITHUB_TOKEN }}"
-
       # Drafts your next Release notes as Pull Requests are merged into "master"
       - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
         # (Optional) specify config name to use, relative to .github/. Default: release-drafter.yml
         with:
-          publish: ${{ !contains(steps.get-merged-pull-request.outputs.labels, 'no-release') }}
+          publish: ${{ !contains(github.event.pull_request.labels.*.name, 'no-release') }}
           # prerelease: false
           config-name: create-release.yml
         env:

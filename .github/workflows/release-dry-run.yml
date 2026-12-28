@@ -1,0 +1,29 @@
+name: release-dry-run
+
+# create-release.yml only runs after a merge, so a broken release config or
+# release-drafter update would otherwise first show up on main.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/create-release.yml
+      - .github/workflows/create-release.yml
+      - .github/workflows/release-dry-run.yml
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  release-dry-run:
+    name: Release dry run
+    runs-on: ubuntu-latest
+    steps:
+      # Keep this on the same version as create-release.yml. Dependabot updates
+      # both together.
+      - uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8.0.0
+        with:
+          config-name: create-release.yml
+          publish: false
+          dry-run: true

@@ -27,7 +27,7 @@ output "anyscale_cloud_resource_yaml" {
     This output can be saved to a file and used with `anyscale cloud resource create` command.
     The name is auto-generated as vm-aws-$${var.aws_region} but can be updated in the YAML file if needed.
   EOF
-  value = <<-EOT
+  value       = <<-EOT
 name: vm-aws-${var.aws_region}
 provider: AWS
 compute_stack: VM
