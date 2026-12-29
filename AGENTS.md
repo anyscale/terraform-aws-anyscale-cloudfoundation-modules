@@ -10,11 +10,12 @@ Terraform modules that build the AWS resources an Anyscale Cloud runs on. Custom
 - `test/`: end-to-end configurations and a Python script that registers a real Anyscale Cloud.
 - `.crystl/heroes/`: agent role definitions.
 - `.crystl/scripts/court-up.sh`: starts, restarts, or stops the Crystl Court defined in `.crystl/court.json`.
+- `.crystl/scripts/watch-hand.sh`: prints status changes of the court's hand and the workers it leads, and their reports to it, and through `watch-github.sh` this repository's pull requests, CI results, and release tags. Read-only.
 
 ## Always follow
 
 - **This repository is public.** Never commit credentials, AWS account IDs, customer names, or real Anyscale cloud or organization IDs. Use placeholders such as `org_1234567890abcdef`. Keep agent and shard names out of code, commits, and PR text; the hero definitions themselves are the exception.
-- **Never run `terraform apply`, `terraform destroy`, or the script in `test/`** unless the maintainer asks for that specific run. They create real, billed AWS resources.
+- **Never run an apply or destroy, or the script in `test/`,** unless the maintainer asks for that specific run. This covers Terraform, OpenTofu and anything that wraps them. They create real, billed AWS resources. The one exception is the aws-tester hero: it may apply and destroy without asking for each run, only for a test the hand has briefed, and only within the limits in its role and in `.crystl/test-environment.md`. The exception never covers the script in `test/`. Only cleanup of this run's resources and verification of that cleanup may continue or start past the time or spend limit. This includes applying a saved destroy plan. All other restrictions still apply.
 - **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, unless the PR has the `no-release` label, which leaves it in a draft that the next release includes. The highest version label among the included PRs sets the version bump. Only the maintainer merges; never merge a PR, enable auto-merge, or push to `main`.
 - **Heroes open PRs for the maintainer to review.** The heroes in `.crystl/heroes/` may push feature branches and open PRs without asking; in a court, the hand does this for everyone. Never force-push. Other agents push only when the maintainer asks.
 
@@ -40,7 +41,8 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 
 GitHub Actions runs these for each PR. The Buildkite check isn't fully set up yet, so ignore its result.
 
-- `fmt`, `validate` on every configuration, `tflint`, and a check that the generated README sections are current. These also run weekly, to catch breaking Terraform and provider releases.
+- `fmt` with Terraform; `validate` on every configuration with both Terraform and OpenTofu, each on the oldest supported version and the latest release; `tflint`; and a check that the generated README sections are current. These also run weekly, to catch breaking Terraform, OpenTofu, and provider releases.
+- Trivy (misconfigurations and secrets) and Checkov, with the pre-commit hooks' arguments but on the whole repository. A new finding fails the job. Their versions are pinned in `main.yml`.
 - `actionlint` and `zizmor`, when `.github/` changes.
 - A release label check. **Every PR needs a release label:** `no-release`, or one that `.github/create-release.yml` lists under a `version-resolver` entry, such as `bug`, `enhancement`, or `documentation`. The labeler doesn't always add one (module changes only get `terraform`), so set it yourself.
 

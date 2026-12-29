@@ -23,7 +23,6 @@ resource "aws_subnet" "private" {
     {
       Name = try(
         var.private_subnet_names[count.index],
-        format("${local.vpc_name}-${var.private_subnet_suffix}-%s", local.az_id_map[local.subnet_availability_zones[count.index]]),
         format("${local.vpc_name}-${var.private_subnet_suffix}-%s", local.subnet_availability_zones[count.index])
       )
     },
@@ -36,7 +35,7 @@ resource "aws_subnet" "private" {
 # Route tables
 # ---------------------
 
-# There are as many routing tables as the number of NAT gateways
+# One route table for each private subnet
 # Only create route tables if the existing route tables var is empty
 resource "aws_route_table" "private" {
   count = var.module_enabled && local.private_subnet_count > 0 && local.existing_prv_rt_count == 0 ? local.private_subnet_count : 0
@@ -47,7 +46,6 @@ resource "aws_route_table" "private" {
     {
       Name = try(
         var.private_subnet_names[count.index],
-        format("${local.vpc_name}-${var.private_subnet_suffix}-%s", local.az_id_map[local.subnet_availability_zones[count.index]]),
         format("${local.vpc_name}-${var.private_subnet_suffix}-%s", local.subnet_availability_zones[count.index])
       )
     },

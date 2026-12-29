@@ -16,12 +16,12 @@ It does not create:
 
 ## Prerequisites
 1. An AWS account
-2. Terraform installed on your local laptop (version 1.0.0 or later)
-   1. You can install terraform on a mac with `brew` via `brew install terraform`. Other [install options](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli) are available.
+2. Terraform (version 1.9.0 or later) or OpenTofu (version 1.9.0 or later) installed on your local laptop
+   1. You can install terraform on a mac with `brew` via `brew install hashicorp/tap/terraform`. Other [install options](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli) are available.
 3. AWS CLI (awscli) installed on your local laptop
    1. You can install the aws cli with `brew` via `brew install awscli`. Other [install options](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) are available.
 4. Git CLI installed on your local laptop.
-5. Anyscale CLI installed on your local laptop needs to be 0.26.40 or newer. You can install/upgrade your cli with: `pip install anyscale --upgrade`
+5. Anyscale CLI installed on your local laptop needs to be 0.26.125 or newer. You can install/upgrade your cli with: `pip install anyscale --upgrade`
 6. Basic understanding of Terraform and Infrastructure as Code
 
 #### Required AWS user permissions
@@ -109,13 +109,13 @@ Example Cloud Register command for AWS:
 ```
 anyscale cloud register --provider aws  \
 --name aws-anyscale-tf-test-1 \
---region us-east-2
+--region us-east-2 \
 --vpc-id vpc-123456789012 \
 --subnet-ids subnet-1234567890abcdef,subnet-23456778901abcdef,subnet3456789012abcdef \
 --efs-id efs-12354790  \
 --anyscale-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-12345789abcd-crossacct-iam-role \
 --instance-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-12345789abcd-cluster-node-role \
---security-group-ids anyscale-tf-test-1-cluster@gcp-register-cloud-1.iam.gserviceaccount.com \
+--security-group-ids sg-abcdefghijklmnopq \
 --s3-bucket-id anyscale-tf-test-1-fw  \
 --external-id org_1234567890abcdef-example_id
 ```

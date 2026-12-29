@@ -5,6 +5,7 @@ Requirements:
 * AWS CLI (& boto3) - for AWS Module testing
 * GCloud CLI (& python libraries) - for GCP Module testing
 * python-terraform
+* Terraform 1.9.0 or later
 
 ## Tests Breakdown
 

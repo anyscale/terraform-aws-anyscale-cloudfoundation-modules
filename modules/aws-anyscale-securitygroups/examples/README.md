@@ -62,7 +62,7 @@ This example demonstrates how to disable the module entirely:
 
 This module depends on:
 - AWS provider with appropriate permissions for VPC and Security Group resources
-- Terraform >= 1.0
+- Terraform >= 1.9.0
 - `aws-anyscale-vpc` module for VPC creation (in examples)
 
 The module can be used standalone but is typically used as part of the larger Anyscale Cloud Foundation deployment.

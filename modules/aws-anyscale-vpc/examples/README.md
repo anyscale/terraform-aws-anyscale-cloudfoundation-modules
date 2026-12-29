@@ -78,7 +78,7 @@ This example demonstrates how to disable the module entirely:
 
 This module depends on:
 - AWS provider with appropriate permissions for VPC, EC2, and IAM resources
-- Terraform >= 1.0
+- Terraform >= 1.9.0
 - Time provider >= 0.9 (for resource creation delays)
 
 The module can be used standalone but is typically used as part of the larger Anyscale Cloud Foundation deployment.

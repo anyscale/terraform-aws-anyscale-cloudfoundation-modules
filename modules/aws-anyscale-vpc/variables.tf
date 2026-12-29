@@ -246,7 +246,15 @@ variable "create_ngw" {
 }
 
 variable "max_nat_gateway_count" {
-  description = "Upper limit on number of NAT Gateways to create. Set to `1` to only create one NAT Gateway. Default is `999` but will default to number of availability zones as the max."
+  description = <<-EOT
+    (Optional)
+    The maximum number of NAT Gateways to create. The module never creates more than the number of public subnets or the number of private subnets, whichever is lower.
+    If the module creates any NAT Gateways, every private subnet it creates gets a route to one. Subnets share them when there are fewer NAT Gateways than private subnets.
+
+    Set to `1` to save money by creating only one NAT Gateway. Private subnets in other Availability Zones then lose outbound internet access if its zone is down, and AWS may charge for their traffic between zones.
+
+    Default is `999`, which sets no limit in practice.
+  EOT
   type        = number
   default     = 999
 }

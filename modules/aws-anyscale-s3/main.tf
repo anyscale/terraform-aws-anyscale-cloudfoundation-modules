@@ -17,16 +17,14 @@ locals {
   })
 }
 
-#trivy:ignore:avd-aws-0089 #trivy:ignore:avd-aws-0090 #trivy:ignore:avd-aws-0132
+#trivy:ignore:avd-aws-0089:Bucket logging is optional and configured by the logging variable
+#trivy:ignore:avd-aws-0090:Bucket versioning is optional and configured by the object_versioning variable
 resource "aws_s3_bucket" "anyscale_managed_s3_bucket" {
   #checkov:skip=CKV_AWS_145:Encryption is managed below as a customer choice
   #checkov:skip=CKV_AWS_144:Replication is managed as a choice
-  #checkov:skip=CKV_AWS_18:Encryption is managed below as a customer choice
   #checkov:skip=CKV_AWS_19:Encryption is managed below as a customer choice
   #checkov:skip=CKV2_AWS_62:Event notification is not required for this bucket.
-  #checkov:skip=CKV2_AWS_6:Bucket policy is managed below as a customer choice
   #checkov:skip=CKV_AWS_21:Bucket versioning is managed below as a customer choice
-  #checkov:skip=CKV2_AWS_61:Bucket policy is managed below as a customer choice
   count = var.module_enabled ? 1 : 0
 
   bucket           = local.anyscale_bucketname
@@ -39,7 +37,6 @@ resource "aws_s3_bucket" "anyscale_managed_s3_bucket" {
   )
 }
 
-#trivy:ignore:avd-aws-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "anyscale_managed_s3_bucket" {
   count  = var.module_enabled && local.sse_enabled ? 1 : 0
   bucket = aws_s3_bucket.anyscale_managed_s3_bucket[0].id

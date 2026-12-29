@@ -190,10 +190,12 @@ module "aws_anyscale_vpc" {
   anyscale_vpc_name = local.vpc_name
   cidr_block        = var.anyscale_vpc_cidr_block
 
-  public_subnets      = var.anyscale_vpc_public_subnets
-  public_subnet_tags  = var.anyscale_vpc_public_subnet_tags
-  private_subnets     = var.anyscale_vpc_private_subnets
-  private_subnet_tags = var.anyscale_vpc_private_subnet_tags
+  availability_zones    = var.anyscale_vpc_availability_zones
+  availability_zone_ids = var.anyscale_vpc_availability_zone_ids
+  public_subnets        = var.anyscale_vpc_public_subnets
+  public_subnet_tags    = var.anyscale_vpc_public_subnet_tags
+  private_subnets       = var.anyscale_vpc_private_subnets
+  private_subnet_tags   = var.anyscale_vpc_private_subnet_tags
 
   create_igw = local.create_internet_gw
   create_ngw = local.create_nat_gw
@@ -267,7 +269,8 @@ locals {
   }
   existing_subnet_unique_ids     = values(local.existing_subnet_per_az)
   existing_subnet_unique_count   = length(local.existing_subnet_unique_ids)
-  efs_mount_targets_subnet_count = local.existing_subnet_unique_count > 0 ? local.existing_subnet_unique_count : max(local.anyscale_private_subnet_count, local.anyscale_public_subnet_count)
+  efs_mount_targets_subnets      = coalescelist(local.existing_subnet_unique_ids, module.aws_anyscale_vpc.private_subnet_ids, module.aws_anyscale_vpc.public_subnet_ids)
+  efs_mount_targets_subnet_count = local.existing_subnet_unique_count > 0 ? local.existing_subnet_unique_count : local.anyscale_private_subnet_count > 0 ? local.anyscale_private_subnet_count : local.anyscale_public_subnet_count
 }
 module "aws_anyscale_efs" {
   source         = "./modules/aws-anyscale-efs"
@@ -283,7 +286,7 @@ module "aws_anyscale_efs" {
 
   # Mount targets / security group
   mount_targets_subnet_count    = local.efs_mount_targets_subnet_count
-  mount_targets_subnets         = coalescelist(local.existing_subnet_unique_ids, module.aws_anyscale_vpc.private_subnet_ids, module.aws_anyscale_vpc.public_subnet_ids)
+  mount_targets_subnets         = local.efs_mount_targets_subnets
   associated_security_group_ids = [module.aws_anyscale_securitygroup_self.security_group_id]
 
   # Encryption

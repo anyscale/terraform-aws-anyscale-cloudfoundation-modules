@@ -19,10 +19,9 @@ locals {
   use_az_var = var.module_enabled && length(var.availability_zones) > 0
   # use_default_azs = var.module_enabled && !(local.use_az_ids || local.use_az_var)
 
-  # Create a map of AZ IDs to AZ names (and the reverse),
+  # Create a map of AZ IDs to AZ names,
   # but fail safely, because AZ IDs are not always available.
   az_id_map = try(zipmap(data.aws_availability_zones.default[0].zone_ids, data.aws_availability_zones.default[0].names), {})
-  # az_name_map = try(zipmap(data.aws_availability_zones.default[0].names, data.aws_availability_zones.default[0].zone_ids), {})
 
   # Create a map of options, not necessarily all filled in, to separate creating the option
   # from selecting the option, making the code easier to understand.
@@ -107,7 +106,6 @@ resource "aws_flow_log" "anyscale_vpc" {
 }
 
 
-#trivy:ignore:avd-aws-0017
 resource "aws_cloudwatch_log_group" "anyscale_vpc" {
   #checkov:skip=CKV_AWS_338:Cloudwatch Log Group retention is variable.
   count = var.module_enabled && var.create_flow_log_cloudwatch_log_group ? 1 : 0
@@ -174,7 +172,6 @@ resource "aws_iam_policy" "vpc_flow_log_cloudwatch" {
   )
 }
 
-#trivy:ignore:avd-aws-0057
 data "aws_iam_policy_document" "vpc_flow_log_cloudwatch" {
   #checkov:skip=CKV_AWS_356:Wildcard resource allowed in IAM policy
   count = var.module_enabled && var.create_flow_log_cloudwatch_iam_role ? 1 : 0

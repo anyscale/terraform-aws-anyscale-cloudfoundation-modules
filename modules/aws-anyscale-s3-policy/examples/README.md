@@ -58,7 +58,7 @@ This example demonstrates how to disable the module entirely:
 
 This module depends on:
 - AWS provider with appropriate permissions for S3 and IAM resources
-- Terraform >= 1.0
+- Terraform >= 1.9.0
 - `aws-anyscale-s3` module for bucket creation
 - `aws-anyscale-iam` module for role creation
 
