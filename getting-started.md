@@ -109,13 +109,13 @@ Example Cloud Register command for AWS:
 ```
 anyscale cloud register --provider aws  \
 --name aws-anyscale-tf-test-1 \
---region us-east-2
+--region us-east-2 \
 --vpc-id vpc-123456789012 \
 --subnet-ids subnet-1234567890abcdef,subnet-23456778901abcdef,subnet3456789012abcdef \
 --efs-id efs-12354790  \
 --anyscale-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-12345789abcd-crossacct-iam-role \
 --instance-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-12345789abcd-cluster-node-role \
---security-group-ids anyscale-tf-test-1-cluster@gcp-register-cloud-1.iam.gserviceaccount.com \
+--security-group-ids sg-abcdefghijklmnopq \
 --s3-bucket-id anyscale-tf-test-1-fw  \
 --external-id org_1234567890abcdef-example_id
 ```

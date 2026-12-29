@@ -126,7 +126,7 @@ anyscale cloud register --provider aws \
 --instance-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-cluster-node-role \
 --efs-id fs-abcdefghijklmnopq \
 --memorydb-cluster-id anyscale-tf-abcdefgh1234 \
---external-id org_1234567890abcdef-abcdefgh1234
+--external-id org_1234567890abcdef-abcdefgh1234 \
 --private-network \
 --functional-verify workspace,service
 ```
