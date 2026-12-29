@@ -2,9 +2,9 @@
 # NAT Gateway Creation
 # ---------------------
 locals {
-  nat_gateway_count = var.create_ngw && local.private_subnet_count > 0 ? min(local.subnet_az_count, local.public_subnet_count, var.max_nat_gateway_count) : 0
-  # Cover every private route table when there are more private subnets than public ones.
-  private_route_ngw_count = var.create_ngw && local.nat_gateway_count > 0 ? max(local.nat_gateway_count, min(local.private_subnet_count, var.max_nat_gateway_count)) : 0
+  nat_gateway_count = var.create_ngw && local.private_subnet_count > 0 ? min(local.subnet_az_count, local.public_subnet_count, local.private_subnet_count, var.max_nat_gateway_count) : 0
+  # Cover every private route table while there is a NAT gateway to route to.
+  private_route_ngw_count = var.create_ngw && local.nat_gateway_count > 0 ? min(local.private_subnet_count, var.max_nat_gateway_count) : 0
 }
 
 # --------------------
