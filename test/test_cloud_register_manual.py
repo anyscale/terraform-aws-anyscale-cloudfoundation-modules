@@ -24,6 +24,47 @@ from rich.progress import track
 from python_terraform import IsFlagged, IsNotFlagged, Terraform
 
 
+class _BestEffortStream:
+    """A stdout or stderr whose failures never raise.
+
+    Used after apply: a closed pipe must not stop the cleanup and destroy.
+    """
+
+    def __init__(self, stream):
+        self._stream = stream
+
+    def write(self, text):
+        try:
+            self._stream.write(text)
+        except (OSError, ValueError):
+            self._discard()
+        return len(text)
+
+    def flush(self):
+        try:
+            self._stream.flush()
+        except (OSError, ValueError):
+            self._discard()
+
+    def _discard(self):
+        # Send the rest, and what subprocesses write, to devnull, so that the
+        # flush when Python exits can't fail and change the exit code.
+        try:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, self._stream.fileno())
+            os.close(devnull)
+        except (OSError, ValueError):
+            pass
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+def _ignore_output_errors():
+    sys.stdout = _BestEffortStream(sys.stdout)
+    sys.stderr = _BestEffortStream(sys.stderr)
+
+
 # Feel free to edit the following variables for AWS
 def _get_terraform_anyscale_v2_e2e_public_vars_aws():
     """Get the variables for the aws terraform apply.
@@ -355,7 +396,10 @@ def _cleanup_after_apply(
     tf,
     failures,
 ):
-    """Try cloud deletion, bucket emptying, Terraform destroy, then the summary."""
+    """Try cloud deletion, bucket emptying and Terraform destroy.
+
+    Returns True if the destroy succeeded.
+    """
     if registration_attempted:
         ## Delete the cloud. Registration can fail after it created the cloud
         ## record (the CLI tries to remove it, but that cleanup call can fail),
@@ -428,7 +472,7 @@ def _cleanup_after_apply(
             resources_destroyed = True
             print(f"Destroyed Terraform successfully {destroy_stdout}")
 
-    _exit_if_failed(failures, resources_destroyed=resources_destroyed)
+    return resources_destroyed
 
 
 def _run_after_apply(
@@ -444,9 +488,9 @@ def _run_after_apply(
 ):
     """Run registration and verification after apply, then always clean up.
 
-    Cleanup (cloud deletion, bucket emptying and Terraform destroy) and the
-    failure summary run in a finally block, so a Ctrl-C during a wait or a
-    failure still tries them. A second Ctrl-C during cleanup is recorded and
+    Cleanup (cloud deletion, bucket emptying and Terraform destroy) runs in a
+    finally block, so a Ctrl-C during a wait or a failure still tries it, and
+    the failure summary follows. A second Ctrl-C during cleanup is recorded and
     the summary says what may remain.
     """
     failures = []
@@ -501,8 +545,12 @@ def _run_after_apply(
         print(
             "Interrupted by Ctrl-C; continuing with cleanup and Terraform destroy..."
         )
+    except BaseException as e:
+        # BaseException, so that a sys.exit() in a library is reported too.
+        failures.append(f"Unexpected error after apply: {type(e).__name__}: {e}")
+        print(f"Unexpected error: {e}; continuing with cleanup and destroy...")
     finally:
-        _cleanup_after_apply(
+        resources_destroyed = _cleanup_after_apply(
             provider,
             cloud_name,
             registration_attempted,
@@ -512,6 +560,7 @@ def _run_after_apply(
             tf,
             failures,
         )
+    _exit_if_failed(failures, resources_destroyed=resources_destroyed)
 
 
 def _exit_if_failed(failures, resources_destroyed):
@@ -564,6 +613,7 @@ def start_aws_test(branch_name: str, local_path: str):
         raise RuntimeError(
             f"Error applying anyscale_v2_e2e_public aws terraform: {stderr}"
         )
+    _ignore_output_errors()
     print(f"Applied anyscale_v2_e2e_public aws result: {stdout}")
 
     ## Register the cloud, verify it, clean up, and destroy Terraform.
@@ -626,6 +676,7 @@ def start_gcp_test(
         raise RuntimeError(
             f"Error applying anyscale_v2_e2e_public gcp terraform: {stderr}"
         )
+    _ignore_output_errors()
     print(f"Applied anyscale_v2_e2e_public gcp result: {stdout}")
 
     ## Register the cloud, verify it, clean up, and destroy Terraform.
