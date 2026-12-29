@@ -10,7 +10,7 @@ Terraform modules that build the AWS resources an Anyscale Cloud runs on. Custom
 - `test/`: end-to-end configurations and a Python script that registers a real Anyscale Cloud.
 - `.crystl/heroes/`: agent role definitions.
 - `.crystl/scripts/court-up.sh`: starts, restarts, or stops the Crystl Court defined in `.crystl/court.json`.
-- `.crystl/scripts/watch-hand.sh`: prints status changes of the court's hand and the workers it leads, and their reports to it. Read-only.
+- `.crystl/scripts/watch-hand.sh`: prints status changes of the court's hand and the workers it leads, and their reports to it, and through `watch-github.sh` this repository's pull requests, CI results, and release tags. Read-only.
 
 ## Always follow
 

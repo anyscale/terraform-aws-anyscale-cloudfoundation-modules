@@ -4,10 +4,15 @@
 #   .crystl/scripts/watch-hand.sh    # one line per status change; Ctrl-C stops it
 #
 # It prints status changes and the reports workers send the hand with
-# `crystl notify`. The first run prints the current statuses. Later runs print only what changed
-# since the last one, using .crystl/watch-hand.state (gitignored), the only file
-# this writes. It only reads from Crystl. It exits non-zero if Crystl can't be
-# read at startup or the event stream ends; run it again to resume.
+# `crystl notify`. It also starts watch-github.sh, which reports this
+# repository's pull requests, CI results and release tags; without a working `gh`
+# that warns and the rest carries on.
+#
+# The first run prints the current statuses. Later runs print only what changed
+# since the last one, using .crystl/watch-hand.state and watch-github.state (both
+# gitignored), the only files written. It only reads from Crystl and GitHub. It
+# exits non-zero if Crystl can't be read at startup or the event stream ends; run
+# it again to resume.
 set -euo pipefail
 
 if [[ "$#" -ne 0 ]]; then
@@ -15,7 +20,7 @@ if [[ "$#" -ne 0 ]]; then
   exit 2
 fi
 
-for tool in crystl jq git pkill; do
+for tool in crystl jq git pgrep; do
   command -v "${tool}" >/dev/null || { echo "${tool} is required" >&2; exit 1; }
 done
 
@@ -83,8 +88,24 @@ while IFS=$'\t' read -r id name status reason; do
   [[ -z "${id}" ]] || report "${id}" "${name}" "${status}" "${reason}"
 done <<<"${CURRENT}"
 
-# Stop the stream and the heartbeat however the script ends.
-trap 'pkill -P $$ || true' EXIT
+# Stop the stream, the heartbeat and the GitHub watcher, with everything they
+# started, however the script ends. Each parent is listed before its children.
+# shellcheck disable=SC2329 # both are run by the EXIT trap
+descendants() {
+  local pid
+  for pid in $(pgrep -P "$1"); do
+    echo "${pid}"
+    descendants "${pid}"
+  done
+}
+# shellcheck disable=SC2329
+stop_all() {
+  local pids
+  pids="$(descendants "$$")"
+  # shellcheck disable=SC2086 # one argument per process id
+  [[ -z "${pids}" ]] || kill ${pids} 2>/dev/null || true
+}
+trap stop_all EXIT
 trap 'exit 0' INT
 trap 'exit 143' TERM HUP
 
@@ -97,6 +118,8 @@ trap 'exit 143' TERM HUP
     say "heartbeat: still watching"
   done
 ) &
+
+"${BASH}" "${SCRIPT_DIR}/watch-github.sh" "${MAIN_ROOT}/.crystl/watch-github.state" </dev/null &
 
 # In the background so that a signal interrupts `wait` at once. Without --lead,
 # which would leave out the hand itself.
