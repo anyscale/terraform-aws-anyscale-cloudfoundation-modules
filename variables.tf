@@ -316,7 +316,7 @@ variable "anyscale_vpc_availability_zones" {
 
     Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
     Zone names map to different physical zones in different AWS accounts. Use `anyscale_vpc_availability_zone_ids` instead to select the same physical zones in every account. Set only one of the two lists.
-    If left empty, uses the first Availability Zones in the region by name, one for each subnet.
+    If both lists are empty, uses the first Availability Zones in the region by name, one for each subnet.
     To keep the zones the subnets use now, list them in the same order as the CIDR lists. Any other zone or order replaces subnets and can also replace NAT gateways and EFS mount targets.
 
     ex:
@@ -349,7 +349,7 @@ variable "anyscale_vpc_availability_zone_ids" {
 
     Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
     A zone ID names the same physical zone in every AWS account, unlike a zone name. Use an ID from a zone that needs no opt-in, such as `usw2-az1`; any other ID, such as a Local Zone ID, fails the plan with an `Invalid index` error. Set only one of `anyscale_vpc_availability_zone_ids` and `anyscale_vpc_availability_zones`.
-    If left empty, uses the first Availability Zones in the region by name, one for each subnet.
+    If both lists are empty, uses the first Availability Zones in the region by name, one for each subnet.
     To keep the zones the subnets use now, list them in the same order as the CIDR lists. Any other zone or order replaces subnets and can also replace NAT gateways and EFS mount targets.
 
     ex:
@@ -379,7 +379,7 @@ variable "anyscale_vpc_availability_zone_ids" {
     condition = (
       length(var.anyscale_vpc_availability_zones) == 0 || length(var.anyscale_vpc_availability_zone_ids) == 0
     )
-    error_message = "Set only one of anyscale_vpc_availability_zones and anyscale_vpc_availability_zone_ids. A zone name and a zone ID can name different physical zones, so the two lists can disagree."
+    error_message = "Set only one of anyscale_vpc_availability_zones and anyscale_vpc_availability_zone_ids."
   }
 }
 
