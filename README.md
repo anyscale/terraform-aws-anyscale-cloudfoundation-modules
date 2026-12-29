@@ -40,11 +40,13 @@ If you choose to disable a module, the responsibility to create and manage that 
 
 
 ### Examples
-The [examples folder](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples) has complete configurations to copy. Every example but one registers the Anyscale Cloud too, through the [Anyscale Terraform provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one `terraform apply` builds the AWS resources and creates the cloud. The exception is `anyscale-v2`, which prints an `anyscale cloud register` command to run with the Anyscale CLI. The examples that register the cloud read your Anyscale API token from `ANYSCALE_CLI_TOKEN`, or from the file that `anyscale login` writes.
+The [examples folder](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples) has complete configurations to copy. Every example but one registers the Anyscale Cloud too, through the [Anyscale Terraform provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one `terraform apply` builds the AWS resources and creates the cloud. The exception is `anyscale-v2`, which prints an `anyscale cloud register` command to run with the Anyscale CLI. The examples that register the cloud need an Anyscale API token; the [getting started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md) lists the order in which the provider looks for one.
+
+If you already registered your AWS resources as an Anyscale Cloud with the CLI, read the [import steps](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md#if-you-already-registered-this-cloud-with-the-cli) before you apply an example: applying before you set the cloud ID can register the resources a second time.
 
 These include:
 - [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) - Build a stack with the fewest possible parameters - register the Cloud with the Anyscale CLI.
-- [anyscale-v2-commonname](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname) - Build everything - use a common name for all resources.
+- [anyscale-v2-commonname](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname) - Create a public-subnet cloud with a common AWS name prefix, without EFS or MemoryDB.
 - [anyscale-v2-existing-vpc](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existing-vpc) - Pass in an existing VPC and Subnets - build everything else.
 - [anyscale-v2-privatesubnets](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-privatesubnets) - Build everything - only provide Anyscale cluster access to private subnets that are behind a NAT GW.
 - [anyscale-v2-existing-s3](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existing-s3) - Use an existing S3 bucket. Build everything else.
@@ -55,10 +57,8 @@ Additional examples can be requested via an [issues] ticket.
 
 ### Specific Module Notes
 
-#### IAM sub-module
-
-##### External ID
-Anyscale clouds can be registered with an [external ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html). The value must begin with your Anyscale organization ID, and the Anyscale services require that prefix. The module adds it: set `anyscale_org_id`, and pass only your own part in `anyscale_external_id`.
+#### External ID
+Anyscale clouds can use a custom [external ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html). For a new cloud, replace the sample organization ID with yours and use a unique random suffix. The root module joins them with a hyphen. Anyscale Services needs the organization prefix for a custom external ID. If you call the IAM submodule directly, supply the full external ID.
 
 ex:
 ```hcl
@@ -66,9 +66,9 @@ anyscale_org_id      = "org_1234567890abcdef"
 anyscale_external_id = "1234567890abcdef"
 ```
 
-With an external ID set, the trust policy no longer depends on the cloud ID, so you don't need to run the module again after the cloud exists just to update it.
+Preserve the exact input for existing clouds, even if it already contains the organization ID. Changing the effective value replaces a provider-managed cloud and can break role access for a CLI-managed cloud.
 
-If you already set `anyscale_external_id` with your organization ID included, keep that value as it is: it is part of the trust policy and of the cloud, and changing it replaces the cloud.
+#### IAM sub-module
 
 ##### Cloudwatch Logs Policy
 By default, we do not create the IAM policies for enabling [Cloudwatch logging](https://docs.anyscale.com/monitoring/exporting-logs). This can be enabled by setting the variable `create_cluster_node_cloudwatch_policy` to `true`.
@@ -110,7 +110,7 @@ module "aws_anyscale_v2" {
 }
 ```
 
-Once the cloud exists, set `anyscale_cloud_id` as well: it tags the resources with the cloud ID and limits the control plane IAM role to resources that carry that tag.
+Once the cloud exists, set `anyscale_cloud_id` as well: it adds the cloud ID tag to the resources and tag conditions to selected control plane permissions, including EC2 instance management. Expect in-place updates, and stop if the plan proposes replacement or deletion.
 
 ### Cloud Registration Command
 
@@ -127,14 +127,19 @@ anyscale cloud register --provider aws \
   --s3-bucket-id anyscale-tf-abcdefgh1234 \
   --anyscale-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-crossacct-iam-role \
   --instance-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-cluster-node-role \
-  --efs-id fs-abcdefghijklmnopq
+  --efs-id fs-abcdefghijklmnopq \
+  --external-id org_1234567890abcdef-1234567890abcdef
 ```
 
-Replace `<CUSTOMER_DEFINED_NAME>` with a name of your choosing. If you set an external ID, add `--external-id org_1234567890abcdef-my-cloud`: the CLI takes the full value, with your organization ID in front, while the module takes only your own part and adds the prefix. See [External ID](#external-id) above.
+Run this command only for a new CLI registration, with your own resource values and a unique cloud name; replace `<CUSTOMER_DEFINED_NAME>`. For the root configuration above, `--external-id` takes the exact `anyscale_iam_role_external_id` module output, here `org_1234567890abcdef-1234567890abcdef`; the unmodified `anyscale-v2` example omits that flag. If you use `anyscale-v2`, set its `anyscale_cloud_id` to the cloud ID the command returns before applying again, or the next apply removes the trust condition.
 
 ### Cloud Resource Creation Command
 
-The [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example includes an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds.
+The [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example includes an `anyscale_cloud_resource_yaml` output: a YAML configuration file for the `anyscale cloud resource create` command, which adds resources to a multi-resource Cloud. Save it with:
+
+```bash
+terraform output -raw anyscale_cloud_resource_yaml > cloud-resource.yaml
+```
 
 Once a Cloud is initialized using `anyscale cloud register`, additional resources can be added using the following command:
 
