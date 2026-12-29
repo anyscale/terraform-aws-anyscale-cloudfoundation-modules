@@ -41,6 +41,7 @@ Say in the PR what an existing user will see in `terraform plan`. Raise these wi
 GitHub Actions runs these for each PR. The Buildkite check isn't fully set up yet, so ignore its result.
 
 - `fmt`, `validate` on every configuration, `tflint`, and a check that the generated README sections are current. These also run weekly, to catch breaking Terraform and provider releases.
+- Trivy (misconfigurations and secrets) and Checkov, with the pre-commit hooks' arguments but on the whole repository. A new finding fails the job; `CKV_AWS_394` is listed but doesn't fail yet. Their versions are pinned in `main.yml`.
 - `actionlint` and `zizmor`, when `.github/` changes.
 - A release label check. **Every PR needs a release label:** `no-release`, or one that `.github/create-release.yml` lists under a `version-resolver` entry, such as `bug`, `enhancement`, or `documentation`. The labeler doesn't always add one (module changes only get `terraform`), so set it yourself.
 
