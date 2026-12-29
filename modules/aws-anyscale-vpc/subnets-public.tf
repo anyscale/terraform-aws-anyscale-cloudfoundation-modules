@@ -12,7 +12,7 @@ locals {
 # -----------
 # Subnets
 # -----------
-#trivy:ignore:avd-aws-0164
+#trivy:ignore:avd-aws-0164:Public subnets auto-assign public IPs by default; set map_public_ip_on_launch = false to disable
 resource "aws_subnet" "public" {
   #checkov:skip=CKV_AWS_130:Allow public IPs by default in this subnet
   count = var.module_enabled && local.public_subnet_count > 0 ? local.public_subnet_count : 0
