@@ -74,6 +74,56 @@ jobs:
             exit 1
           fi
 
+  # The README says OpenTofu 1.9.0 or later works, so this checks that with the
+  # same init-and-validate loop as terraform-validate.
+  opentofu-validate:
+    name: OpenTofu validate (${{ matrix.opentofu }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version the modules support, and the newest release.
+        opentofu: ["1.9.0", "latest"]
+    env:
+      # OpenTofu uses the same two settings, names included, as Terraform, so the
+      # cache works here the same way: a shared download that every directory
+      # links to, and the second setting because lock files aren't committed.
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugin-cache
+      TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ matrix.opentofu }}
+          # Otherwise every tofu call goes through a wrapper that also turns its
+          # output into step outputs, which this loop doesn't use.
+          tofu_wrapper: false
+      # The loop from terraform-validate, unchanged apart from tofu in place of
+      # terraform. Kept as a copy: sharing it would mean changing that job.
+      # Covers the root module, sub-modules, examples, and test configurations.
+      # Nothing here needs AWS credentials or creates resources.
+      - name: Init and validate every configuration
+        run: |
+          mkdir -p "${TF_PLUGIN_CACHE_DIR}"
+          failed=()
+          while IFS= read -r dir; do
+            echo "::group::${dir}"
+            if ! tofu -chdir="${dir}" init -backend=false -input=false ||
+              ! tofu -chdir="${dir}" validate; then
+              failed+=("${dir}")
+            fi
+            echo "::endgroup::"
+          done < <(git ls-files '*.tf' | xargs -n1 dirname | sort -u)
+          if [[ "${#failed[@]}" -gt 0 ]]; then
+            printf '::error::Failed in %s\n' "${failed[@]}"
+            exit 1
+          fi
+
   tflint:
     name: tflint
     runs-on: ubuntu-latest
