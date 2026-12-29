@@ -46,9 +46,6 @@ repos:
       - id: terraform_checkov
         args:
           - --args=--quiet
-          # Doesn't block a commit until the VPC module's availability zone lookup
-          # has been fixed or given a skip comment. `--verbose` shows the finding.
-          - --args=--soft-fail-on=CKV_AWS_394
       - id: terraform_docs
         args:
           - --args=--config=.terraform-docs.yml
