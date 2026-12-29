@@ -310,6 +310,81 @@ variable "anyscale_vpc_public_subnets" {
   default     = []
 }
 
+variable "anyscale_vpc_availability_zones" {
+  description = <<-EOT
+    (Optional) A list of Availability Zone names for the subnets this module creates, including subnets it creates in an existing VPC. It does not apply to existing subnets passed in by ID.
+
+    Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
+    Zone names can map to different physical zones in different AWS accounts. Use `anyscale_vpc_availability_zone_ids` instead to select the same physical zones in every account. Set only one of the two lists.
+    If both lists are empty, uses the first Availability Zones in the region by name, one for each subnet.
+    For subnets that already exist, list their current zones in the same order as the CIDR lists. Any other zone or order makes the apply fail, because the new subnet's CIDR is still in use, and it can remove NAT gateways and EFS mount targets first.
+
+    ex:
+    ```
+    anyscale_vpc_availability_zones = ["us-west-2a", "us-west-2b", "us-west-2c"]
+    ```
+  EOT
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = (
+      length(var.anyscale_vpc_availability_zones) == 0 ||
+      length(var.anyscale_vpc_availability_zones) == max(length(var.anyscale_vpc_public_subnets), length(var.anyscale_vpc_private_subnets))
+    )
+    error_message = "The anyscale_vpc_availability_zones list must be empty or have one zone for each subnet in the longer subnet list."
+  }
+
+  validation {
+    condition = (
+      length(compact(distinct(var.anyscale_vpc_availability_zones))) == length(var.anyscale_vpc_availability_zones)
+    )
+    error_message = "The anyscale_vpc_availability_zones list can't contain duplicate, null or empty entries."
+  }
+}
+
+variable "anyscale_vpc_availability_zone_ids" {
+  description = <<-EOT
+    (Optional) A list of Availability Zone IDs for the subnets this module creates, including subnets it creates in an existing VPC. It does not apply to existing subnets passed in by ID.
+
+    Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
+    A zone ID names the same physical zone in every AWS account, while a zone name can map to a different physical zone in another account. Use an ID from a zone that needs no opt-in, such as `usw2-az1`; any other ID, such as a Local Zone ID, fails the plan with an `Invalid index` error. Set only one of `anyscale_vpc_availability_zone_ids` and `anyscale_vpc_availability_zones`.
+    If both lists are empty, uses the first Availability Zones in the region by name, one for each subnet.
+    For subnets that already exist, list their current zones in the same order as the CIDR lists. Any other zone or order makes the apply fail, because the new subnet's CIDR is still in use, and it can remove NAT gateways and EFS mount targets first.
+
+    ex:
+    ```
+    anyscale_vpc_availability_zone_ids = ["usw2-az1", "usw2-az2", "usw2-az3"]
+    ```
+  EOT
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition = (
+      length(var.anyscale_vpc_availability_zone_ids) == 0 ||
+      length(var.anyscale_vpc_availability_zone_ids) == max(length(var.anyscale_vpc_public_subnets), length(var.anyscale_vpc_private_subnets))
+    )
+    error_message = "The anyscale_vpc_availability_zone_ids list must be empty or have one zone for each subnet in the longer subnet list."
+  }
+
+  validation {
+    condition = (
+      length(compact(distinct(var.anyscale_vpc_availability_zone_ids))) == length(var.anyscale_vpc_availability_zone_ids)
+    )
+    error_message = "The anyscale_vpc_availability_zone_ids list can't contain duplicate, null or empty entries."
+  }
+
+  validation {
+    condition = (
+      length(var.anyscale_vpc_availability_zones) == 0 || length(var.anyscale_vpc_availability_zone_ids) == 0
+    )
+    error_message = "Set only one of anyscale_vpc_availability_zones and anyscale_vpc_availability_zone_ids."
+  }
+}
+
 variable "anyscale_vpc_public_subnet_tags" {
   description = <<-EOT
     (Optional) A map of tags for public subnets.
