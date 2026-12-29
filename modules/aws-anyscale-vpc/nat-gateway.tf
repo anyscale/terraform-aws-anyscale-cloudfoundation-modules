@@ -2,7 +2,9 @@
 # NAT Gateway Creation
 # ---------------------
 locals {
-  nat_gateway_count = var.create_ngw && local.private_subnet_count > 0 ? min(local.subnet_az_count, var.max_nat_gateway_count) : 0
+  nat_gateway_count = var.create_ngw && local.private_subnet_count > 0 ? min(local.subnet_az_count, local.public_subnet_count, local.private_subnet_count, var.max_nat_gateway_count) : 0
+  # One route for each private route table, up to max_nat_gateway_count.
+  private_route_ngw_count = var.create_ngw && local.nat_gateway_count > 0 ? min(local.private_subnet_count, var.max_nat_gateway_count) : 0
 }
 
 # --------------------
@@ -54,7 +56,7 @@ resource "aws_nat_gateway" "nat_gateway" {
 # Routes to NAT Gateways
 # -----------------------
 resource "aws_route" "private_route_ngw" {
-  count = var.module_enabled ? local.nat_gateway_count : 0
+  count = var.module_enabled ? local.private_route_ngw_count : 0
 
   route_table_id         = element(aws_route_table.private[*].id, count.index)
   destination_cidr_block = var.nat_gateway_destination_cidr_block
