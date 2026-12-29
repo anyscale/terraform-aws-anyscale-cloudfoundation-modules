@@ -109,7 +109,7 @@ Example Cloud Register command for AWS:
 ```
 anyscale cloud register --provider aws  \
 --name aws-anyscale-tf-test-1 \
---region us-east-2
+--region us-east-2 \
 --vpc-id vpc-123456789012 \
 --subnet-ids subnet-1234567890abcdef,subnet-23456778901abcdef,subnet3456789012abcdef \
 --efs-id efs-12354790  \

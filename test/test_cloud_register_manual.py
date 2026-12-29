@@ -22,8 +22,6 @@ from rich.progress import track
 
 from python_terraform import IsFlagged, IsNotFlagged, Terraform
 
-from anyscale.controllers.cloud_controller import CloudController
-
 
 # Feel free to edit the following variables for AWS
 def _get_terraform_anyscale_v2_e2e_public_vars_aws():
@@ -76,6 +74,88 @@ def _parse_options(input_string):
     return {key: value.strip() for key, value in matches}
 
 
+def _add_option(args, option, value):
+    """Append an option and its value unless the value is None."""
+    if value is not None:
+        args.extend([option, value])
+
+
+def _run_anyscale_command(args):
+    """Run an anyscale CLI command and raise if it exits non-zero."""
+    command = ["anyscale", *args]
+    print(f"Running: {' '.join(command)}")
+    result = subprocess.run(command, check=False)
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Command failed with exit code {result.returncode}: {' '.join(command)}"
+        )
+
+
+def _register_aws_cloud(cloud_name, stdout_dict):
+    """Register an AWS cloud using the public anyscale cloud register command."""
+    args = ["cloud", "register", "--provider", "aws", "--name", cloud_name]
+    _add_option(args, "--region", stdout_dict.get("region"))
+    _add_option(args, "--vpc-id", stdout_dict.get("vpc-id"))
+    _add_option(args, "--subnet-ids", stdout_dict.get("subnet-ids"))
+    _add_option(args, "--file-storage-id", stdout_dict.get("efs-id"))
+    _add_option(args, "--anyscale-iam-role-id", stdout_dict.get("anyscale-iam-role-id"))
+    _add_option(args, "--instance-iam-role-id", stdout_dict.get("instance-iam-role-id"))
+    _add_option(args, "--security-group-ids", stdout_dict.get("security-group-ids"))
+    _add_option(args, "--cloud-storage-bucket-name", stdout_dict.get("s3-bucket-id"))
+    _add_option(args, "--memorydb-cluster-id", stdout_dict.get("memorydb-cluster-id"))
+    _add_option(args, "--external-id", stdout_dict.get("external-id"))
+    # functional_verify is left off until the service check is ready. To turn it
+    # on, add ["--functional-verify", "workspace,service"].
+    args.append("--yes")
+    _run_anyscale_command(args)
+
+
+def _register_gcp_cloud(cloud_name, stdout_dict):
+    """Register a GCP cloud using the public anyscale cloud register command."""
+    args = ["cloud", "register", "--provider", "gcp", "--name", cloud_name]
+    _add_option(args, "--region", stdout_dict.get("region"))
+    _add_option(args, "--project-id", stdout_dict.get("project-id"))
+    _add_option(args, "--vpc-name", stdout_dict.get("vpc-name"))
+    _add_option(args, "--subnet-names", stdout_dict.get("subnet-names"))
+    _add_option(args, "--file-storage-id", stdout_dict.get("filestore-instance-id"))
+    _add_option(args, "--filestore-location", stdout_dict.get("filestore-location"))
+    _add_option(
+        args,
+        "--anyscale-service-account-email",
+        stdout_dict.get("anyscale-service-account-email"),
+    )
+    _add_option(
+        args,
+        "--instance-service-account-email",
+        stdout_dict.get("instance-service-account-email"),
+    )
+    _add_option(args, "--provider-name", stdout_dict.get("provider-name"))
+    _add_option(
+        args, "--firewall-policy-names", stdout_dict.get("firewall-policy-names")
+    )
+    _add_option(
+        args,
+        "--cloud-storage-bucket-name",
+        stdout_dict.get("cloud-storage-bucket-name"),
+    )
+    # functional_verify is left off until the service check is ready. To turn it
+    # on, add ["--functional-verify", "workspace,service"].
+    args.append("--yes")
+    _run_anyscale_command(args)
+
+
+def _verify_cloud(cloud_name, functional_verify):
+    """Verify a cloud using the public anyscale cloud verify command."""
+    args = ["cloud", "verify", "--name", cloud_name, "--strict", "--yes"]
+    _add_option(args, "--functional-verify", functional_verify)
+    _run_anyscale_command(args)
+
+
+def _delete_cloud(cloud_name):
+    """Delete a cloud using the public anyscale cloud delete command."""
+    _run_anyscale_command(["cloud", "delete", "--name", cloud_name, "--yes"])
+
+
 def start_aws_test(branch_name: str, local_path: str):
     # If you have some error like "destination path 'terraform-aws-anyscale-cloudfoundation-modules' already exists and is not an empty directory",  # noqa: E501
     # remove the terraform-aws-anyscale-cloudfoundation-modules folder and run this script again.  # noqa: E501
@@ -119,55 +199,37 @@ def start_aws_test(branch_name: str, local_path: str):
     stdout_dict = _parse_registration_command(stdout)
     print(f"Parsed stdout_dict: {stdout_dict}")
     s3_bucket_id = stdout_dict.get("s3-bucket-id")
-    memorydb_cluster_id = stdout_dict.get("memorydb-cluster-id", None)
     print("Registering cloud...")
+    registration_error = None
     try:
-        cloud_controller = CloudController()
-        cloud_controller.register_aws_cloud(
-            region=stdout_dict.get("region"),
-            name=cloud_name,
-            vpc_id=stdout_dict.get("vpc-id"),
-            subnet_ids=stdout_dict.get("subnet-ids").split(","),
-            efs_id=stdout_dict.get("efs-id"),
-            anyscale_iam_role_id=stdout_dict.get("anyscale-iam-role-id"),
-            instance_iam_role_id=stdout_dict.get("instance-iam-role-id"),
-            security_group_ids=stdout_dict.get("security-group-ids").split(","),
-            s3_bucket_id=s3_bucket_id,
-            # change to functional_verify="workspace,service" once service is ready.
-            # For functional verify, the console will ask for your confirm to proceed.
-            functional_verify=None,
-            private_network=False,
-            cluster_management_stack_version="v2",
-            memorydb_cluster_id=memorydb_cluster_id,
-            yes=True,
-        )
+        _register_aws_cloud(cloud_name, stdout_dict)
         print("Cloud registered successfully")
     except Exception as e:
+        registration_error = e
         print(f"Error registering cloud: {e}")
 
-    # pause for 3 min to wait for Anyscale to be ready
-    for i in track(range(60 * 3), description="Waiting for Anyscale to ready..."):
-        time.sleep(1)
+    if registration_error is None:
+        # pause for 3 min to wait for Anyscale to be ready
+        for i in track(range(60 * 3), description="Waiting for Anyscale to ready..."):
+            time.sleep(1)
 
-    cloud_controller.verify_cloud(
-        cloud_name=cloud_name,
-        cloud_id=None,
-        strict=True,
-        functional_verify="workspace,service",
-        yes=True,
-    )
+        try:
+            _verify_cloud(cloud_name, functional_verify="workspace,service")
+        except Exception as e:
+            print(f"Error verifying cloud: {e}")
 
-    ## Delete the cloud.
-    try:
-        print("Deleting cloud...")
-        cloud_controller.delete_cloud(
-            cloud_name=cloud_name,
-            cloud_id="",
-            skip_confirmation=True,
+        ## Delete the cloud.
+        try:
+            print("Deleting cloud...")
+            _delete_cloud(cloud_name)
+            print("Cloud deleted successfully")
+        except Exception as e:
+            print(f"Error deleting cloud: {e}")
+    else:
+        print(
+            "Cloud registration failed; skipping verification and cloud deletion. "
+            "Continuing to empty the S3 bucket and destroy the Terraform resources."
         )
-        print("Cloud deleted successfully")
-    except Exception as e:
-        print(f"Error deleting cloud: {e}")
 
     ## Emptying the s3 bucket.
     print(f"Emptying s3 bucket {s3_bucket_id}...")
@@ -214,6 +276,12 @@ def start_aws_test(branch_name: str, local_path: str):
             f"Error destroying anyscale_v2_e2e_public aws terraform: {stderr}"
         )
     print(f"Destroyed anyscale_v2_e2e_public aws terraform successfully {stdout}")
+
+    if registration_error is not None:
+        raise RuntimeError(
+            f"Cloud registration failed: {registration_error}. "
+            "The AWS resources created by Terraform were destroyed."
+        )
 
 
 def start_gcp_test(
@@ -268,59 +336,37 @@ def start_gcp_test(
     print("Registering gcp cloud...")
 
     bucket_name = stdout_dict.get("cloud-storage-bucket-name")
+    registration_error = None
     try:
-        cloud_controller = CloudController()
-        cloud_controller.register_gcp_cloud(
-            region=stdout_dict.get("region"),
-            name=cloud_name,
-            project_id=stdout_dict.get("project-id"),
-            vpc_name=stdout_dict.get("vpc-name"),
-            subnet_names=stdout_dict.get("subnet-names").split(","),
-            filestore_instance_id=stdout_dict.get("filestore-instance-id"),
-            filestore_location=stdout_dict.get("filestore-location"),
-            anyscale_service_account_email=stdout_dict.get(
-                "anyscale-service-account-email"
-            ),
-            instance_service_account_email=stdout_dict.get(
-                "instance-service-account-email"
-            ),
-            provider_id=stdout_dict.get("provider-name"),
-            firewall_policy_names=stdout_dict.get("firewall-policy-names").split(","),
-            cloud_storage_bucket_name=bucket_name,
-            # change to functional_verify="workspace,service" once service is ready.
-            # For functional verify, the console will ask for your confirm to proceed.
-            functional_verify=None,
-            private_network=False,
-            cluster_management_stack_version="v2",
-            memorystore_instance_name=None,
-            yes=True,
-        )
+        _register_gcp_cloud(cloud_name, stdout_dict)
         print("Cloud registered successfully")
     except Exception as e:
+        registration_error = e
         print(f"Error registering gcp cloud: {e}")
 
-    # pause for 3 min to wait for Anyscale to be ready
-    for i in track(range(60 * 3), description="Waiting for Anyscale to ready..."):
-        time.sleep(1)
+    if registration_error is None:
+        # pause for 3 min to wait for Anyscale to be ready
+        for i in track(range(60 * 3), description="Waiting for Anyscale to ready..."):
+            time.sleep(1)
 
-    cloud_controller.verify_cloud(
-        cloud_name=cloud_name,
-        cloud_id=None,
-        strict=True,
-        functional_verify="workspace",
-        yes=True,
-    )
+        try:
+            _verify_cloud(cloud_name, functional_verify="workspace")
+        except Exception as e:
+            print(f"Error verifying gcp cloud: {e}")
 
-    ## Delete the cloud.
-    try:
-        cloud_controller.delete_cloud(
-            cloud_name=cloud_name,
-            cloud_id="",
-            skip_confirmation=True,
+        ## Delete the cloud.
+        try:
+            print("Deleting cloud...")
+            _delete_cloud(cloud_name)
+            print("GCP Cloud deleted successfully")
+        except Exception as e:
+            print(f"Error deleting gcp cloud: {e}")
+    else:
+        print(
+            "GCP cloud registration failed; skipping verification and cloud "
+            "deletion. Continuing to empty the bucket and destroy the Terraform "
+            "resources."
         )
-        print("GCP Cloud deleted successfully")
-    except Exception as e:
-        print(f"Error deleting gcp cloud: {e}")
 
     ## Emptying bucket
     print(f"Emptying bucket {bucket_name}...")
@@ -339,6 +385,12 @@ def start_gcp_test(
             f"Error destroying anyscale_v2_e2e_public gcp terraform: {stderr}"
         )
     print(f"Destroyed anyscale_v2_e2e_public gcp terraform successfully {stdout}")
+
+    if registration_error is not None:
+        raise RuntimeError(
+            f"GCP cloud registration failed: {registration_error}. "
+            "The GCP resources created by Terraform were destroyed."
+        )
 
 
 if __name__ == "__main__":
