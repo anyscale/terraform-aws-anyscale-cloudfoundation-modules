@@ -28,6 +28,9 @@ You need:
 
 ## Create the cloud
 
+These steps are for a new cloud with new AWS resources. If these AWS resources are already registered
+as a cloud, skip to [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
+
 Run these commands from the `examples/anyscale-v2-existing-vpc/` folder in a checkout of this repository.
 Choose a cloud name and an external ID that no other cloud in your Anyscale organization uses.
 
@@ -149,8 +152,9 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 - Removing the load balancers takes several minutes, and the deletion fails if it takes longer than 30 minutes.
 - If clusters are still running, the cloud's deletion fails and the cloud stays in `DELETING`. Terminate the clusters
   and run `terraform destroy` again.
-- If the S3 bucket isn't empty and `anyscale_s3_force_destroy` is false, the bucket's deletion fails after the cloud
-  is already gone.
+- Empty the S3 bucket before you destroy, including any old object versions. Setting
+  `anyscale_s3_force_destroy` only helps if it was set and applied before the destroy. If the bucket isn't empty,
+  its deletion fails after the cloud is already gone.
 - Destroy also deletes an imported cloud. To keep the cloud, don't destroy its AWS resources.
 - Once a cloud is `DELETING`, the deletion can't be undone.
 
