@@ -3,8 +3,8 @@
 # ---------------------
 locals {
   nat_gateway_count = var.create_ngw && local.private_subnet_count > 0 ? min(local.subnet_az_count, local.public_subnet_count, local.private_subnet_count, var.max_nat_gateway_count) : 0
-  # One route for each private route table, up to max_nat_gateway_count.
-  private_route_ngw_count = var.create_ngw && local.nat_gateway_count > 0 ? min(local.private_subnet_count, var.max_nat_gateway_count) : 0
+  # One route for each private subnet's route table. Route tables share NAT Gateways when there are fewer of them.
+  private_route_ngw_count = local.nat_gateway_count > 0 ? local.private_subnet_count : 0
 }
 
 # --------------------
