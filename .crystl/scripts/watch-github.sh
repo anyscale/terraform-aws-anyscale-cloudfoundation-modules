@@ -43,7 +43,7 @@ query($owner: String!, $repo: String!) {
   }
 }
 fragment checks on Commit {
-  statusCheckRollup { contexts(first: 100) { nodes {
+  statusCheckRollup { contexts(first: 100) { pageInfo { hasNextPage } nodes {
     ... on CheckRun { name status conclusion databaseId checkSuite { workflowRun { workflow { name } } } }
     ... on StatusContext { context state }
   } } }
@@ -63,15 +63,17 @@ NORMALISE='
     elif .state == "SUCCESS" then "pass"
     elif .state | IN("FAILURE", "ERROR") then "fail"
     else null end;
+  # Only the first 100 checks are read, which is not enough to call it a pass.
   def checks:
-    [ .statusCheckRollup.contexts.nodes[]?
+    (.statusCheckRollup.contexts.pageInfo.hasNextPage == true) as $more
+    | [ .statusCheckRollup.contexts.nodes[]?
       | select((.context // "") | startswith("buildkite/") | not)
       | { key: [.checkSuite.workflowRun.workflow.name // "", .name // .context],
           id: (.databaseId // 0), name: (.name // .context), result: result } ]
     | group_by(.key) | map(max_by(.id))   # a re-run replaces the earlier run
     | [ .[] | select(.result == "fail") | .name ] as $failed
     | if $failed != [] then {ci: "fail", failed: ($failed | join(", ") | clean(80))}
-      elif . == [] or any(.[]; .result == null) then {ci: null}
+      elif . == [] or any(.[]; .result == null) or $more then {ci: null}
       else {ci: "pass"} end;
   # A partial reply is a failed read: it could show a result that is not there.
   select((has("errors") | not)
@@ -164,7 +166,6 @@ while kill -0 "${PARENT}" 2>/dev/null; do
     failures=$((failures + 1))
     # Say so at once if GitHub never worked, and otherwise only if it persists.
     if [[ "${warned}" -eq 0 ]] && { [[ "${worked}" -eq 0 ]] || [[ "${failures}" -ge "${WARN_AFTER}" ]]; }; then
-      sleep 1 # Ctrl-C can fail a read just before the parent stops this script
       say "WARN: can't read GitHub (check that gh is logged in and online); still trying"
       warned=1
     fi

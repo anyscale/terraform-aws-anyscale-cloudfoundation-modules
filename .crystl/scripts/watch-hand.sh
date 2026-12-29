@@ -24,30 +24,17 @@ if [[ "$#" -ne 0 ]]; then
   exit 2
 fi
 
-for tool in crystl jq git pgrep perl; do
+for tool in crystl jq git perl ps; do
   command -v "${tool}" >/dev/null || { echo "${tool} is required" >&2; exit 1; }
 done
 
 RETRY_DELAY=5   # seconds before trying again
 MAX_FAILURES=5  # in a row
 HEALTHY=300     # a run this long, in seconds, resets the count
-CHECK=5         # how often the heartbeat loop looks for this process
+GRACE=2         # seconds between asking processes to stop and killing them
 HEARTBEAT=1800
 
 say() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
-
-# Stop these processes and everything under them. Each one is frozen before its
-# children are listed, so that it can't start another one unseen.
-stop_trees() {
-  local pid
-  for pid in "$@"; do
-    kill -STOP "${pid}" 2>/dev/null || continue
-    # shellcheck disable=SC2046 # one argument per process id
-    stop_trees $(pgrep -P "${pid}")
-    kill "${pid}" 2>/dev/null || true
-    kill -CONT "${pid}" 2>/dev/null || true
-  done
-}
 
 # Find the gem by path, as court-up.sh does: the gem is the main checkout, even
 # when this runs from a worktree.
@@ -59,8 +46,9 @@ SCRIPT="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 
 # The lock is an flock on file descriptor 9 (taken with perl, as macOS has no
 # flock command). The system drops it when this process dies, however it dies, so
-# it can't go stale. Children get 9 closed, so that none of them keeps it. The
-# file holds the owner's process id, for the message, and is never removed.
+# it can't go stale. Only this process has it: everything else runs under
+# supervise(), which closes 9. The file holds the owner's process id, for the
+# message, and is never removed.
 exec 9>>"${LOCK}"
 if ! perl -MFcntl=:flock -e 'open(my $lock, ">&=", 9) or die; flock($lock, LOCK_EX | LOCK_NB) or exit 1'; then
   # The owner may not have written its id yet.
@@ -74,17 +62,11 @@ if ! perl -MFcntl=:flock -e 'open(my $lock, ">&=", 9) or die; flock($lock, LOCK_
 fi
 echo "$$" >"${LOCK}"
 
-# Stop everything this started, however the script ends.
-# shellcheck disable=SC2046
-trap 'stop_trees $(pgrep -P $$)' EXIT
-trap 'exit 0' INT
-trap 'exit 143' TERM HUP
-
 # A row is "id name status reason", tab-separated. The shard list and the event
 # stream name their fields differently, so both are mapped onto row().
 # shellcheck disable=SC2016 # the $names are jq variables
 JQ_ROW='
-  def clean: tostring | gsub("[[:cntrl:]]+"; " ");
+  def clean: tostring | gsub("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]+"; " ");
   def row($id; $name; $status; $waiting; $blocked):
     [ $id, ($name // "?" | clean),
       (if $waiting then "waiting for input" elif $blocked then "blocked" else $status | clean end),
@@ -164,9 +146,6 @@ watch_crystl() {
         report "${id}" "${name}" "${status}" "${reason}"
       fi
     done < <(stream_rows)
-    # Ctrl-C can end the stream before the script gets to stop this loop. Wait,
-    # so that stopping prints no warning.
-    sleep 1
     PROBLEM="the Crystl event stream ended"
 
     while true; do
@@ -185,36 +164,60 @@ watch_crystl() {
   done
 }
 
-PROBLEM=""
-if ! read_court; then
-  say "WARN: ${PROBLEM}" >&2
-  exit 1
-fi
-say "watching the hand and its workers"
-report_current
+# Print the current statuses, start the GitHub watcher, which keeps running while
+# the Crystl part starts again, and follow the stream.
+watch() {
+  PROBLEM=""
+  if ! read_court; then
+    say "WARN: ${PROBLEM}" >&2
+    exit 1
+  fi
+  say "watching the hand and its workers"
+  report_current
+  "${BASH}" "${SCRIPT_DIR}/watch-github.sh" </dev/null &
+  watch_crystl
+}
 
-# The GitHub watcher keeps running, with what it has seen, while the Crystl part
-# starts again. Both run in the background, so that a signal interrupts `wait`.
-"${BASH}" "${SCRIPT_DIR}/watch-github.sh" </dev/null 9>&- &
-github=$!
-watch_crystl 9>&- &
-watcher=$!
+# Whether the script is still running. Not `kill -0`, which also succeeds for one
+# that has exited but that its caller hasn't waited for yet.
+script_runs() {
+  local state
+  state="$(ps -o stat= -p "$$")" && [[ "${state}" != *Z* ]]
+}
 
-# The heartbeat. It also stops the other two if the script is killed outright,
-# which skips the EXIT trap.
-(
-  beat=${SECONDS}
-  while kill -0 "$$" 2>/dev/null; do
-    sleep "${CHECK}"
-    if ((SECONDS - beat >= HEARTBEAT)) && kill -0 "$$" 2>/dev/null; then
-      say "heartbeat: still watching"
+# Runs watch() in a process group of its own, and stops that group when watch()
+# gives up or the script is gone, however it died. It only ever signals its own
+# group (`kill 0`), so a reused process id can't be hit.
+supervise() {
+  local work status=0 beat=${SECONDS}
+  watch &
+  work=$!
+  while script_runs && kill -0 "${work}" 2>/dev/null; do
+    sleep 1
+    if ((SECONDS - beat >= HEARTBEAT)) && script_runs; then
+      say "heartbeat: still watching" || true
       beat=${SECONDS}
     fi
   done
-  stop_trees "${github}" "${watcher}"
-) 9>&- &
+  kill -0 "${work}" 2>/dev/null || wait "${work}" || status=$?
+  trap '' TERM
+  kill -TERM 0
+  # Whatever ignored that is killed, after this shell has gone.
+  { sleep "${GRACE}" && kill -KILL 0; } >/dev/null 2>&1 </dev/null &
+  exit "${status}"
+}
 
-# watch_crystl only returns when it gives up.
+trap 'exit 0' INT
+trap 'exit 143' TERM HUP
+trap '' TTOU # so that a terminal set to `tostop` doesn't freeze the output
+
+# Job control, just for this line, gives the job its own process group. Ctrl-C
+# then reaches only this shell, and supervise() stops the rest.
+set -m
+supervise 9>&- &
+supervisor=$!
+set +m
+
 status=0
-wait "${watcher}" || status=$?
+wait "${supervisor}" || status=$?
 exit "${status}"
