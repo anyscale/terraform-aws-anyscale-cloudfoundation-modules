@@ -310,6 +310,30 @@ variable "anyscale_vpc_public_subnets" {
   default     = []
 }
 
+variable "anyscale_vpc_availability_zones" {
+  description = <<-EOT
+    (Optional) A list of Availability Zone names for the subnets, in the same order as the subnet CIDR lists.
+
+    If left empty, uses the first Availability Zones in the region by name, one for each subnet.
+    To pin an existing VPC, list the zones its subnets use now, in order. Any other list or order replaces subnets.
+
+    ex:
+    ```
+    anyscale_vpc_availability_zones = ["us-west-2a", "us-west-2b", "us-west-2c"]
+    ```
+  EOT
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = (
+      length(var.anyscale_vpc_availability_zones) == 0 ||
+      length(var.anyscale_vpc_availability_zones) == max(length(var.anyscale_vpc_public_subnets), length(var.anyscale_vpc_private_subnets))
+    )
+    error_message = "The anyscale_vpc_availability_zones list must be empty or have one zone for each subnet in the longer subnet list."
+  }
+}
+
 variable "anyscale_vpc_public_subnet_tags" {
   description = <<-EOT
     (Optional) A map of tags for public subnets.
