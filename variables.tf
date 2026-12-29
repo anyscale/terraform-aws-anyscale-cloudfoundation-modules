@@ -312,10 +312,11 @@ variable "anyscale_vpc_public_subnets" {
 
 variable "anyscale_vpc_availability_zones" {
   description = <<-EOT
-    (Optional) A list of Availability Zone names for the subnets, in the same order as the subnet CIDR lists.
+    (Optional) A list of Availability Zone names for the subnets this module creates (not subnets in an existing VPC).
 
+    Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
     If left empty, uses the first Availability Zones in the region by name, one for each subnet.
-    To pin an existing VPC, list the zones its subnets use now, in order. Any other list or order replaces subnets.
+    To keep the zones the subnets use now, list them in the same order as the CIDR lists. Any other zone or order replaces subnets and can also replace NAT gateways and EFS mount targets.
 
     ex:
     ```
@@ -331,6 +332,13 @@ variable "anyscale_vpc_availability_zones" {
       length(var.anyscale_vpc_availability_zones) == max(length(var.anyscale_vpc_public_subnets), length(var.anyscale_vpc_private_subnets))
     )
     error_message = "The anyscale_vpc_availability_zones list must be empty or have one zone for each subnet in the longer subnet list."
+  }
+
+  validation {
+    condition = (
+      length(compact(distinct(var.anyscale_vpc_availability_zones))) == length(var.anyscale_vpc_availability_zones)
+    )
+    error_message = "The anyscale_vpc_availability_zones list can't contain duplicate, null or empty entries."
   }
 }
 
