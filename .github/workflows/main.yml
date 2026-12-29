@@ -169,13 +169,11 @@ jobs:
             echo "::error::This Checkov install has no graph checks"
             exit 1
           fi
-      # CKV_AWS_394 (the VPC module's availability zone lookup) is listed in the log
-      # but doesn't fail the job until a separate change fixes it.
       - name: Run Checkov
         env:
           # Otherwise which module instances get checked varies from run to run.
           PYTHONHASHSEED: "0"
-        run: checkov -d . --quiet --soft-fail-on=CKV_AWS_394
+        run: checkov -d . --quiet
 
   terraform-docs:
     name: Terraform docs
