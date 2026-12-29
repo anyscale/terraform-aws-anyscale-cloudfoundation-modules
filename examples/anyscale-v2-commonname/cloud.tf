@@ -1,0 +1,54 @@
+# ---------------------------------------------------------------------------------------------------------------------
+# Register the resources from main.tf as an Anyscale Cloud
+# ---------------------------------------------------------------------------------------------------------------------
+
+# The organization that the Anyscale API token belongs to.
+data "anyscale_organization" "current" {}
+
+resource "anyscale_cloud" "this" {
+  name           = var.anyscale_cloud_name
+  cloud_provider = "AWS"
+  compute_stack  = "VM"
+  region         = var.aws_region
+
+  aws_config {
+    vpc_id                    = module.aws_anyscale_v2_common_name.anyscale_vpc_id
+    subnet_ids_to_az          = module.aws_anyscale_v2_common_name.anyscale_vpc_public_subnet_ids_az_map
+    security_group_ids        = [module.aws_anyscale_v2_common_name.anyscale_security_group_id]
+    controlplane_iam_role_arn = module.aws_anyscale_v2_common_name.anyscale_iam_role_arn
+    dataplane_iam_role_arn    = module.aws_anyscale_v2_common_name.anyscale_iam_role_cluster_node_arn
+    external_id               = module.aws_anyscale_v2_common_name.anyscale_iam_role_external_id
+  }
+
+  object_storage {
+    bucket_name = module.aws_anyscale_v2_common_name.anyscale_s3_bucket_id
+  }
+
+  # On destroy, Anyscale uses the control plane role to remove load balancers, so the
+  # role and its policies must outlive the cloud.
+  depends_on = [module.aws_anyscale_v2_common_name]
+}
+
+# If you set anyscale_cloud_id to a cloud that already exists, for example one registered
+# with the Anyscale CLI, Terraform imports it instead of creating one. This does nothing
+# once the cloud is in the Terraform state.
+import {
+  for_each = toset(var.anyscale_cloud_id == null ? [] : [var.anyscale_cloud_id])
+  to       = anyscale_cloud.this
+  id       = each.value
+}
+
+# Without anyscale_cloud_id, an apply takes over a cloud that has the same name, or
+# registers a second cloud if the name is different. The plan shows both as a create, so
+# this check warns about them.
+data "anyscale_clouds" "existing" {}
+
+check "cloud_not_already_registered" {
+  assert {
+    condition = var.anyscale_cloud_id != null || length([
+      for cloud in data.anyscale_clouds.existing.clouds : cloud.id
+      if cloud.name == var.anyscale_cloud_name || cloud.external_id == module.aws_anyscale_v2_common_name.anyscale_iam_role_external_id
+    ]) == 0
+    error_message = "An Anyscale Cloud with this name or external ID already exists. If this configuration created it, set anyscale_cloud_id to its ID to finish the setup. If not, don't apply until you set anyscale_cloud_id, so that Terraform imports the cloud instead of taking it over or registering a second one."
+  }
+}

@@ -1,46 +1,137 @@
-# Anyscale Networking Stack v2 - Common Name
+# Anyscale v2 Stack with a Common Name
 
-This **example** will build the resources necessary to run Anyscale in an AWS account. This example will build a
-[Direct Networking](https://docs.anyscale.com/cloud-deployment/aws/manage-clouds#anyscale-clouds-on-aws) solution.
-The resources built by this Terraform will all have a common name prefix.
+This **example** builds the AWS resources that an Anyscale Cloud runs on, all sharing a common name prefix, and
+registers the cloud with the Anyscale provider in the same apply. A second apply, once the cloud has an ID, tags the
+resources with that ID and narrows the control plane role.
 
-This also adds additional IAM policies to the data plane role.
+This example builds:
+- An Anyscale Cloud that uses the resources below
+- A VPC with an internet gateway and publicly routed subnets (no private subnets)
+- Security groups that allow the Anyscale control plane to reach the clusters
+- IAM roles for the control plane and the data plane, plus additional data plane policies
+- An S3 bucket and bucket policy
 
-This will build:
-- A VPC Network with an IGW
-- Security Groups to be used by EC2 instances
-- IAM Roles for the data plane and the control plane
-- S3 bucket & bucket policy
+EFS is not enabled.
 
-## To execute
-A general understanding of Terraform and AWS are useful for executing this Terraform. For a high level overview of both,
-please see the [getting started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md).
-Terraform 1.9.0 or later is required.
+## Before you start
 
-## Using with Anyscale CLI
+You need:
 
-The outputs from this Terraform can be used to build an anyscale cloud with the anyscale CLI. To use:
-1. Make sure you have the latest Anyscale CLI installed `pip install anyscale --upgrade`
-2. The terraform output, `anyscale_register_command` will provide an example Anyscale CLI command that can be used to register an Anyscale Cloud. You will need to change `<CUSTOMER_DEFINED_NAME>` to a cloud name that you would like to use.
+- Terraform 1.9.0 or later, or OpenTofu 1.9.0 or later. The commands below use `terraform`; `tofu` works the same.
+- AWS credentials for the account the cloud runs in, in a form the AWS provider reads: environment variables, a
+  shared profile, or SSO.
+- An Anyscale token. Install the Anyscale CLI and run `anyscale login`, which writes the token file the provider
+  reads, or export `ANYSCALE_CLI_TOKEN`. Don't put the token in a `.tf` or `.tfvars` file.
 
-example:
+## Create the cloud
+
+1. Create a `terraform.tfvars` file:
+
+   ```hcl
+   aws_region                   = "us-east-2"
+   anyscale_cloud_name          = "my-anyscale-cloud"
+   anyscale_external_id         = "my-cloud-external-id"
+   customer_ingress_cidr_ranges = "203.0.113.10/32"
+   ```
+
+   `anyscale_cloud_name` is the cloud's name, and it can't be changed later. `anyscale_external_id` is a string of
+   your choosing: this example puts your Anyscale organization ID and a dash in front of it and locks the control
+   plane role's trust policy to the result. Set `customer_ingress_cidr_ranges` to the addresses that need to reach
+   your clusters. Optionally set `common_prefix` to change the name prefix; its default is meant for testing.
+
+2. Download the providers:
+
+   ```sh
+   terraform init
+   ```
+
+3. Review the plan:
+
+   ```sh
+   terraform plan
+   ```
+
+   A new cloud shows the module's resources and one `anyscale_cloud` to add. If the plan warns that a cloud with this
+   name or external ID already exists, stop and read
+   [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
+
+4. Apply:
+
+   ```sh
+   terraform apply
+   ```
+
+   The apply creates the AWS resources and registers the cloud. Then read the cloud's ID:
+
+   ```sh
+   terraform output -raw anyscale_cloud_id
+   ```
+
+## Finish the setup
+
+Set the cloud's ID in `terraform.tfvars`:
+
+```hcl
+anyscale_cloud_id = "cld_1234567890abcdef"
+```
+
+Then apply again:
 
 ```sh
-anyscale cloud register --provider aws \
-  --name <CUSTOMER_DEFINED_NAME> \
-  --region <VPC_REGION> \
-  --vpc-id <VPC ID FROM Outputs> \
-  --subnet-ids <SUBNET_ID1>,<SUBNET_ID2>,<SUBNET_ID3>,<SUBNET_ID4> \
-  --efs-id <FILE_SYSTEM_ID> \
-  --anyscale-iam-role-id <ANYSCALE_IAM_ROLE_ARN> \
-  --instance-iam-role-id <INSTANCE_IAM_ROLE_ARN> \
-  --security-group-ids <SECURITY_GROUP_ID> \
-  --s3-bucket-id <S3_BUCKET_NAME> \
-  --external-id <EXTERNAL_ID>
-
-anyscale cloud verify --name <CUSTOMER_DEFINED_NAME>
-anyscale cloud delete --name <CUSTOMER_DEFINED_NAME>
+terraform apply
 ```
+
+These are in-place changes. They add the `anyscale-cloud-id` tag to the AWS resources, and they limit the control
+plane role to cluster instances that carry that tag. The plan should show nothing to destroy.
+
+## If you already registered this cloud with the CLI
+
+If these AWS resources are already registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can
+import that cloud instead of creating a new one.
+
+1. Add the existing cloud's name and ID to `terraform.tfvars`:
+
+   ```hcl
+   anyscale_cloud_name = "my-existing-cloud"
+   anyscale_cloud_id   = "cld_1234567890abcdef"
+   ```
+
+   Keep `anyscale_external_id` set to the cloud's external ID. This example puts your organization ID and a dash in
+   front of that value, so enter only the part that follows `<organization ID>-`.
+
+2. Run:
+
+   ```sh
+   terraform init -upgrade
+   terraform plan
+   ```
+
+3. Read the plan. It should say `1 to import` and `0 to destroy`. If it says the cloud must be replaced, stop and
+   make the configuration match the existing cloud. If the plan changes a setting you want to keep, such as
+   `auto_add_user`, add that setting to `cloud.tf`.
+
+4. Apply:
+
+   ```sh
+   terraform apply
+   ```
+
+To keep registering clouds with the CLI instead, stay on the release of this module that you already use, or follow
+the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with the CLI.
+
+## Delete the cloud
+
+`terraform destroy` deletes the Anyscale Cloud as well as the AWS resources. This can't be undone.
+
+- The resources are deleted in a safe order. The control plane role and its policies live until the cloud is gone,
+  because the provider uses that role to remove the cloud's load balancers.
+- Removing the load balancers takes several minutes, and the deletion fails if it takes longer than 30 minutes.
+- If clusters are still running, the cloud's deletion fails and the cloud stays in `DELETING`. Terminate the clusters
+  and run `terraform destroy` again.
+- If the S3 bucket isn't empty and `anyscale_s3_force_destroy` is false, the bucket's deletion fails after the cloud
+  is already gone.
+- An imported cloud is deleted too. To keep the cloud, run `terraform state rm anyscale_cloud.this` before
+  destroying, but destroying the AWS resources still breaks it.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -48,11 +139,14 @@ anyscale cloud delete --name <CUSTOMER_DEFINED_NAME>
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
+| <a name="requirement_anyscale"></a> [anyscale](#requirement\_anyscale) | >= 0.52.0 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 5.0, < 7.0 |
 
 ## Providers
 
-No providers.
+| Name | Version |
+| ---- | ------- |
+| <a name="provider_anyscale"></a> [anyscale](#provider\_anyscale) | >= 0.52.0 |
 
 ## Modules
 
@@ -62,17 +156,21 @@ No providers.
 
 ## Resources
 
-No resources.
+| Name | Type |
+| ---- | ---- |
+| [anyscale_cloud.this](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/resources/cloud) | resource |
+| [anyscale_clouds.existing](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/data-sources/clouds) | data source |
+| [anyscale_organization.current](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/data-sources/organization) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_anyscale_external_id"></a> [anyscale\_external\_id](#input\_anyscale\_external\_id) | (Required) A string that will be used for the IAM trust policy.<br/>The trust policy for the control plane IAM role will be locked down to the provided external ID.<br/><br/>If provided, you must also set `anyscale_org_id` which will be prepended to the external ID.<br/><br/>ex:<pre>anyscale_external_id = "external-id-12345"</pre> | `string` | n/a | yes |
-| <a name="input_anyscale_org_id"></a> [anyscale\_org\_id](#input\_anyscale\_org\_id) | (Optional) Anyscale Organization ID.<br/><br/>This is used to lock down the cross account access role by Organization ID. Because the Organization ID is unique to each<br/>customer, this ensures that only the customer can access their own resources.<br/><br/>ex:<pre>anyscale_org_id = "org_abcdefghijklmn1234567890"</pre> | `string` | n/a | yes |
+| <a name="input_anyscale_cloud_name"></a> [anyscale\_cloud\_name](#input\_anyscale\_cloud\_name) | (Required) The name of the Anyscale Cloud to register. It can't be changed later.<br/><br/>If you already registered these resources with the Anyscale CLI, use that cloud's name and also set<br/>`anyscale_cloud_id`. Otherwise Terraform takes over the cloud, or registers a second one if the name is different.<br/><br/>ex:<pre>anyscale_cloud_name = "my-anyscale-cloud"</pre> | `string` | n/a | yes |
+| <a name="input_anyscale_external_id"></a> [anyscale\_external\_id](#input\_anyscale\_external\_id) | (Required) A string that will be used for the IAM trust policy.<br/>The trust policy for the control plane IAM role will be locked down to the provided external ID.<br/><br/>Your Anyscale organization ID is added to the front, so don't include it here.<br/>Changing this after the cloud exists replaces the cloud.<br/><br/>ex:<pre>anyscale_external_id = "external-id-12345"</pre> | `string` | n/a | yes |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | The AWS region in which all resources will be created.<br/>ex:<pre>aws_region = "us-east-2"</pre> | `string` | n/a | yes |
 | <a name="input_customer_ingress_cidr_ranges"></a> [customer\_ingress\_cidr\_ranges](#input\_customer\_ingress\_cidr\_ranges) | The IPv4 CIDR block that is allowed to access the clusters.<br/>This provides the ability to lock down the v1 stack to just the public IPs of a corporate network.<br/>This is added to the security group and allows port 443 (https) and 22 (ssh) access.<br/><br/>While not recommended, you can set this to `0.0.0.0/0` to allow access from anywhere.<br/>ex:<pre>customer_ingress_cidr_ranges = "52.1.1.23/32,10.1.0.0/16"</pre> | `string` | n/a | yes |
-| <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Optional) Anyscale Cloud ID.<br/>This is used to lock down the cross account access role by Cloud ID. Because the Cloud ID is unique to each<br/>customer, this ensures that only the customer can access their own resources. The Cloud ID is not known until the<br/>Cloud is created, so this is an optional variable.<br/>ex:<pre>anyscale_cloud_id = "cld_abcdefghijklmnop1234567890"</pre> | `string` | `null` | no |
+| <a name="input_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#input\_anyscale\_cloud\_id) | (Optional) The ID of the Anyscale Cloud, once it exists.<br/><br/>Set this in two cases:<br/>  - After the first apply, to the `anyscale_cloud_id` output. Applying again tags the resources with the cloud ID and<br/>    limits the control plane role to instances that carry that tag.<br/>  - Before the first apply, if the cloud is already registered. Terraform then imports the cloud instead of creating one.<br/><br/>ex:<pre>anyscale_cloud_id = "cld_abcdefghijklmnop1234567890"</pre> | `string` | `null` | no |
 | <a name="input_anyscale_deploy_env"></a> [anyscale\_deploy\_env](#input\_anyscale\_deploy\_env) | (Optional) Anyscale deployment environment. Used in resource names and tags.<br/>ex:<pre>anyscale_deploy_env = "production"</pre> | `string` | `"production"` | no |
 | <a name="input_anyscale_s3_force_destroy"></a> [anyscale\_s3\_force\_destroy](#input\_anyscale\_s3\_force\_destroy) | This is used to set the S3 force destroy value for testing purposes | `bool` | `false` | no |
 | <a name="input_common_prefix"></a> [common\_prefix](#input\_common\_prefix) | (Optional)<br/>Default for this EXAMPLE is `anyscale-pfx-test-` | `string` | `"anyscale-pfx-test-"` | no |
@@ -82,8 +180,8 @@ No resources.
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_anyscale_cloud_resource_yaml"></a> [anyscale\_cloud\_resource\_yaml](#output\_anyscale\_cloud\_resource\_yaml) | Anyscale cloud resource YAML configuration for common name example.<br/>This output can be saved to a YAML file and used with `anyscale cloud resource create` command.<br/>The name is auto-generated as vm-aws-${var.common\_prefix}${var.aws\_region} but can be updated in the YAML file if needed. |
-| <a name="output_anyscale_register_command"></a> [anyscale\_register\_command](#output\_anyscale\_register\_command) | Anyscale register command.<br/>This output can be used with the Anyscale CLI to register a new Anyscale Cloud.<br/>You will need to replace `<CUSTOMER_DEFINED_NAME>` with a name of your choosing before running the Anyscale CLI command. |
+| <a name="output_anyscale_cloud_id"></a> [anyscale\_cloud\_id](#output\_anyscale\_cloud\_id) | The ID of the registered Anyscale Cloud. After the first apply, set the anyscale\_cloud\_id variable to this value and apply again. |
+| <a name="output_anyscale_cloud_name"></a> [anyscale\_cloud\_name](#output\_anyscale\_cloud\_name) | The name of the registered Anyscale Cloud. |
 | <a name="output_anyscale_v2_iam_instance_role_arn"></a> [anyscale\_v2\_iam\_instance\_role\_arn](#output\_anyscale\_v2\_iam\_instance\_role\_arn) | Anyscale IAM instance role arn. |
 | <a name="output_anyscale_v2_iam_role_arn"></a> [anyscale\_v2\_iam\_role\_arn](#output\_anyscale\_v2\_iam\_role\_arn) | Anyscale IAM access role arn. |
 | <a name="output_anyscale_v2_private_routetable_ids"></a> [anyscale\_v2\_private\_routetable\_ids](#output\_anyscale\_v2\_private\_routetable\_ids) | Anyscale VPC Private Route Table IDs. If none were created, return an empty string. |
