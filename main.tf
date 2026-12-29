@@ -190,11 +190,12 @@ module "aws_anyscale_vpc" {
   anyscale_vpc_name = local.vpc_name
   cidr_block        = var.anyscale_vpc_cidr_block
 
-  availability_zones  = var.anyscale_vpc_availability_zones
-  public_subnets      = var.anyscale_vpc_public_subnets
-  public_subnet_tags  = var.anyscale_vpc_public_subnet_tags
-  private_subnets     = var.anyscale_vpc_private_subnets
-  private_subnet_tags = var.anyscale_vpc_private_subnet_tags
+  availability_zones    = var.anyscale_vpc_availability_zones
+  availability_zone_ids = var.anyscale_vpc_availability_zone_ids
+  public_subnets        = var.anyscale_vpc_public_subnets
+  public_subnet_tags    = var.anyscale_vpc_public_subnet_tags
+  private_subnets       = var.anyscale_vpc_private_subnets
+  private_subnet_tags   = var.anyscale_vpc_private_subnet_tags
 
   create_igw = local.create_internet_gw
   create_ngw = local.create_nat_gw
