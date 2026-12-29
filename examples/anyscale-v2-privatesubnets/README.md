@@ -67,11 +67,10 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
    terraform plan
    ```
 
-   A new cloud shows the module's resources and one `anyscale_cloud` to add. A warning that a cloud with this name
-   or external ID already exists doesn't block the apply: applying would take over a cloud with this name, which can
-   turn off its automatic user access, lineage tracking and aggregated logs, or register these same resources a
-   second time. If you see it, stop and read
-   [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
+   A new stack should show the AWS resources and one `anyscale_cloud` to add. If the plan warns about an existing
+   name or external ID, stop and check which resources the cloud uses. For a separate stack, choose a unique name
+   and external ID. The warning does not block apply. Applying can take over a same-name cloud and disable automatic
+   user access, lineage tracking and aggregated logs, or register the same resources twice under different names.
 
 4. Apply:
 
@@ -104,8 +103,9 @@ plane role to cluster instances that carry that tag. The plan should show nothin
 
 ## If you already registered this cloud with the CLI
 
-If Terraform already manages these AWS resources, use that state, and run these steps from its folder. If they are
-already registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can import that cloud instead
+Start from the Terraform state that manages these AWS resources. If the plan would create the VPC, roles or
+bucket, or add a cloud, stop and check the workspace, state and inputs. If these AWS resources are already
+registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can import that cloud instead
 of creating a new one.
 
 1. Add the existing cloud's name and ID to `terraform.tfvars`:
@@ -128,10 +128,9 @@ of creating a new one.
    terraform plan
    ```
 
-3. Read the plan. It should say `1 to import` and `0 to destroy`. If it wants to create the VPC, the roles or the
-   bucket, or to *add* a cloud, stop. If it says the cloud must be replaced, stop and make the configuration match
-   the existing cloud. If it changes a setting you want to keep, such as `auto_add_user`, add that setting to
-   `cloud.tf`.
+3. Read the plan. It should say `1 to import` and `0 to destroy`. If it says the cloud must be replaced, stop and
+   make the configuration match the existing cloud. If it changes a setting you want to keep, such as
+   `auto_add_user`, add that setting to `cloud.tf`.
 
 4. Apply:
 
@@ -146,16 +145,15 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 
 `terraform destroy` deletes the Anyscale Cloud as well as the AWS resources. This can't be undone.
 
+- Before destroying, stop workloads that write to the bucket and back up anything you need. Empty the bucket,
+  including all object versions and delete markers. Otherwise bucket deletion can fail after the cloud is gone. If
+  you rely on `anyscale_s3_force_destroy = true`, apply that setting before destroy.
 - The resources are deleted in a safe order. The control plane role and its policies live until the cloud is gone,
   because the provider uses that role to remove the cloud's load balancers.
-- Removing the load balancers takes several minutes, and the deletion fails if it takes longer than 30 minutes.
-- If clusters are still running, the cloud's deletion fails and the cloud stays in `DELETING`. Terminate the clusters
-  and run `terraform destroy` again.
-- Empty the S3 bucket before you destroy, including any old object versions. Setting
-  `anyscale_s3_force_destroy` only helps if it was set and applied before the destroy. If the bucket isn't empty,
-  its deletion fails after the cloud is already gone.
+- Cloud deletion has a 30-minute default timeout, including load balancer removal. Once the cloud reaches
+  `DELETING`, deletion cannot be undone. If teardown reports running clusters, terminate them and retry
+  `terraform destroy`.
 - Destroy also deletes an imported cloud. To keep the cloud, don't destroy its AWS resources.
-- Once a cloud is `DELETING`, the deletion can't be undone.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

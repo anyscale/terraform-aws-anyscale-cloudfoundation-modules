@@ -31,6 +31,20 @@ resource "anyscale_cloud" "this" {
   # On destroy, Anyscale uses the control plane role to remove load balancers, so the
   # role and its policies must outlive the cloud.
   depends_on = [module.aws_anyscale_v2_kms]
+
+  lifecycle {
+    # A cloud ID that names a different cloud would tag these resources with that cloud's
+    # ID and narrow the control plane role to its instances, so stop the plan instead.
+    precondition {
+      condition = (
+        var.anyscale_cloud_id == null ? true : length([
+          for cloud in data.anyscale_clouds.existing.clouds : cloud.id
+          if cloud.id == var.anyscale_cloud_id && cloud.name == var.anyscale_cloud_name
+        ]) == 1
+      )
+      error_message = "No cloud visible to this token has this anyscale_cloud_id and anyscale_cloud_name. Check both values, and check which organization the Anyscale token belongs to."
+    }
+  }
 }
 
 # If you set anyscale_cloud_id to a cloud that already exists, for example one registered
@@ -53,6 +67,6 @@ check "cloud_not_already_registered" {
       for cloud in data.anyscale_clouds.existing.clouds : cloud.id
       if cloud.name == var.anyscale_cloud_name || cloud.external_id == module.aws_anyscale_v2_kms.anyscale_iam_role_external_id
     ]) == 0
-    error_message = "An Anyscale Cloud with this name or external ID already exists. If this configuration created it, set anyscale_cloud_id to its ID to finish the setup. If not, don't apply until you set anyscale_cloud_id, so that Terraform imports the cloud instead of taking it over or registering a second one."
+    error_message = "An Anyscale Cloud with this name or external ID already exists. Stop and check which AWS resources it uses. If this configuration created it, set anyscale_cloud_id to the anyscale_cloud_id output. If you registered these same resources with the Anyscale CLI, follow the import steps in the README. For a separate cloud, choose a different name and external ID."
   }
 }

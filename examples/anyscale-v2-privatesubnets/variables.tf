@@ -36,6 +36,12 @@ variable "anyscale_external_id" {
     ```
   EOF
   type        = string
+  validation {
+    # try() and the comparison are inside the call because length() errors on null and ||
+    # does not short-circuit.
+    condition     = try(length(var.anyscale_external_id) > 0, false) || var.anyscale_cloud_id != null
+    error_message = "anyscale_external_id must be a non-empty string unless anyscale_cloud_id is set."
+  }
 }
 
 # ------------------------------------------------------------------------------

@@ -140,8 +140,10 @@ variable "anyscale_external_id" {
   type        = string
   default     = null
   validation {
-    condition     = var.anyscale_external_id != null || var.anyscale_cloud_id != null
-    error_message = "Set anyscale_external_id to register a new cloud. If you already registered these resources as a cloud, set anyscale_cloud_id to its ID instead."
+    # try() and the comparison are inside the call because length() errors on null and ||
+    # does not short-circuit.
+    condition     = try(length(var.anyscale_external_id) > 0, false) || var.anyscale_cloud_id != null
+    error_message = "anyscale_external_id must be a non-empty string unless anyscale_cloud_id is set."
   }
 }
 
