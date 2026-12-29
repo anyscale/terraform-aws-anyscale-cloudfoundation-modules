@@ -6,13 +6,17 @@
 # It prints status changes and the reports workers send the hand with
 # `crystl notify`. It also starts watch-github.sh, which reports this
 # repository's pull requests, CI results and release tags; without a working `gh`
-# that warns and the rest carries on.
+# that warns and the rest carries on. Both only read from Crystl and GitHub.
 #
-# The first run prints the current statuses. Later runs print only what changed
-# since the last one, using .crystl/watch-hand.state and watch-github.state (both
-# gitignored), the only files written. It only reads from Crystl and GitHub. It
-# exits non-zero if Crystl can't be read at startup or the event stream ends; run
-# it again to resume.
+# There is no state file. Each start prints the current statuses and then only
+# changes, so changes made while it is off are not reported.
+#
+# A lock, .crystl/watch-hand.lock (gitignored, and the only file written), allows
+# one copy per checkout, which means one per gem.
+#
+# If the event stream ends, the Crystl part starts again, and the script gives up
+# after 5 failures in a row. If Crystl can't be read at the first start, it exits
+# at once.
 set -euo pipefail
 
 if [[ "$#" -ne 0 ]]; then
@@ -20,30 +24,61 @@ if [[ "$#" -ne 0 ]]; then
   exit 2
 fi
 
-for tool in crystl jq git pgrep; do
+for tool in crystl jq git pgrep perl; do
   command -v "${tool}" >/dev/null || { echo "${tool} is required" >&2; exit 1; }
 done
 
+RETRY_DELAY=5   # seconds before trying again
+MAX_FAILURES=5  # in a row
+HEALTHY=300     # a run this long, in seconds, resets the count
+CHECK=5         # how often the heartbeat loop looks for this process
+HEARTBEAT=1800
+
 say() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
-die() { say "WARN: $*" >&2; exit 1; }
+
+# Stop these processes and everything under them. Each one is frozen before its
+# children are listed, so that it can't start another one unseen.
+stop_trees() {
+  local pid
+  for pid in "$@"; do
+    kill -STOP "${pid}" 2>/dev/null || continue
+    # shellcheck disable=SC2046 # one argument per process id
+    stop_trees $(pgrep -P "${pid}")
+    kill "${pid}" 2>/dev/null || true
+    kill -CONT "${pid}" 2>/dev/null || true
+  done
+}
 
 # Find the gem by path, as court-up.sh does: the gem is the main checkout, even
 # when this runs from a worktree.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GIT_DIR_COMMON="$(git -C "${SCRIPT_DIR}" rev-parse --path-format=absolute --git-common-dir)"
 MAIN_ROOT="$(cd "${GIT_DIR_COMMON}/.." && pwd)"
-STATE="${MAIN_ROOT}/.crystl/watch-hand.state"
+LOCK="${MAIN_ROOT}/.crystl/watch-hand.lock"
+SCRIPT="${SCRIPT_DIR}/$(basename "${BASH_SOURCE[0]}")"
 
-GEMS="$(crystl gems --json)" || die "can't read gems from Crystl"
-GEM="$(jq -r --arg path "${MAIN_ROOT}" 'first(.gems[] | select(.path == $path) | .id) // empty' <<<"${GEMS}" 2>/dev/null)" \
-  || die "can't parse the gem list from Crystl"
-[[ -n "${GEM}" ]] || die "no open Crystl gem for ${MAIN_ROOT}; open it in Crystl first"
+# The lock is an flock on file descriptor 9 (taken with perl, as macOS has no
+# flock command). The system drops it when this process dies, however it dies, so
+# it can't go stale. Children get 9 closed, so that none of them keeps it. The
+# file holds the owner's process id, for the message, and is never removed.
+exec 9>>"${LOCK}"
+if ! perl -MFcntl=:flock -e 'open(my $lock, ">&=", 9) or die; flock($lock, LOCK_EX | LOCK_NB) or exit 1'; then
+  # The owner may not have written its id yet.
+  for _ in 1 2 3; do
+    owner="$(cat "${LOCK}")"
+    [[ -z "${owner}" ]] || ! kill -0 "${owner}" 2>/dev/null || break
+    sleep 1
+  done
+  say "WARN: already running in this checkout as process ${owner:-unknown}" >&2
+  exit 1
+fi
+echo "$$" >"${LOCK}"
 
-SHARDS="$(crystl shards --gem "${GEM}" --json)" || die "can't read shards from Crystl"
-HAND="$(jq -r '[.[] | select(.hero.avatarId == "hand" and (.isolated | not))]
-  | sort_by(.isCourtHand | not) | .[0].id // empty' <<<"${SHARDS}" 2>/dev/null)" \
-  || die "can't parse the shard list from Crystl"
-[[ -n "${HAND}" ]] || die "no hand found; start the court with .crystl/scripts/court-up.sh"
+# Stop everything this started, however the script ends.
+# shellcheck disable=SC2046
+trap 'stop_trees $(pgrep -P $$)' EXIT
+trap 'exit 0' INT
+trap 'exit 143' TERM HUP
 
 # A row is "id name status reason", tab-separated. The shard list and the event
 # stream name their fields differently, so both are mapped onto row().
@@ -57,6 +92,30 @@ JQ_ROW='
     ] | join("\t");
 '
 
+# Read the hand's id into HAND and the current rows into CURRENT. On failure,
+# leave the reason in PROBLEM.
+read_court() {
+  local gems gem shards
+  PROBLEM="can't read gems from Crystl"
+  gems="$(crystl gems --json)" || return 1
+  PROBLEM="can't parse the gem list from Crystl"
+  gem="$(jq -r --arg path "${MAIN_ROOT}" 'first(.gems[] | select(.path == $path) | .id) // empty' <<<"${gems}" 2>/dev/null)" \
+    || return 1
+  PROBLEM="no open Crystl gem for ${MAIN_ROOT}; open it in Crystl first"
+  [[ -n "${gem}" ]] || return 1
+  PROBLEM="can't read shards from Crystl"
+  shards="$(crystl shards --gem "${gem}" --json)" || return 1
+  PROBLEM="can't parse the shard list from Crystl"
+  HAND="$(jq -r '[.[] | select(.hero.avatarId == "hand" and (.isolated | not))]
+    | sort_by(.isCourtHand | not) | .[0].id // empty' <<<"${shards}" 2>/dev/null)" || return 1
+  CURRENT="$(jq -r --arg hand "${HAND}" "${JQ_ROW}"'
+    .[] | select(.id == $hand or .lead.id == $hand) | select(.agentStatus)
+    | row(.id; .name; .agentStatus; .awaitingInput; .blocked)' <<<"${shards}" 2>/dev/null)" || return 1
+  PROBLEM="no hand found; start the court with .crystl/scripts/court-up.sh"
+  [[ -n "${HAND}" ]]
+}
+
+# What was last printed for each shard.
 CACHE=""
 
 # Print a row if it differs from the last one printed for that shard.
@@ -68,79 +127,94 @@ report() {
   esac
   CACHE="$( { grep -v "^${id}"$'\t' <<<"${CACHE}" || true; printf '%s\n' "${row}"; } | sed '/^$/d')"
   say "${name}: ${status}${reason:+ (${reason})}"
-  printf 'watch-hand %s\n%s\n' "${HAND}" "${CACHE}" >"${STATE}" \
-    || say "WARN: can't write the state file; a restart will repeat lines" >&2
 }
 
-# A state file from another hand, or one that doesn't parse, counts as a first run.
-if [[ -f "${STATE}" && "$(head -n 1 "${STATE}")" == "watch-hand ${HAND}" ]] &&
-  ! sed 1d "${STATE}" | LC_ALL=C grep -qvE $'^[0-9A-Fa-f-]+\t[^\t]+\t[^\t]+\t[^\t]*$'; then
-  CACHE="$(sed 1d "${STATE}")"
-fi
-
-CURRENT="$(jq -r --arg hand "${HAND}" "${JQ_ROW}"'
-  .[] | select(.id == $hand or .lead.id == $hand) | select(.agentStatus)
-  | row(.id; .name; .agentStatus; .awaitingInput; .blocked)' <<<"${SHARDS}" 2>/dev/null)" \
-  || die "can't parse the shard list from Crystl"
-
-say "watching the hand and its workers"
-while IFS=$'\t' read -r id name status reason; do
-  [[ -z "${id}" ]] || report "${id}" "${name}" "${status}" "${reason}"
-done <<<"${CURRENT}"
-
-# Stop the stream, the heartbeat and the GitHub watcher, with everything they
-# started, however the script ends. Each parent is listed before its children.
-# shellcheck disable=SC2329 # both are run by the EXIT trap
-descendants() {
-  local pid
-  for pid in $(pgrep -P "$1"); do
-    echo "${pid}"
-    descendants "${pid}"
-  done
-}
-# shellcheck disable=SC2329
-stop_all() {
-  local pids
-  pids="$(descendants "$$")"
-  # shellcheck disable=SC2086 # one argument per process id
-  [[ -z "${pids}" ]] || kill ${pids} 2>/dev/null || true
-}
-trap stop_all EXIT
-trap 'exit 0' INT
-trap 'exit 143' TERM HUP
-
-(
-  trap 'kill "${nap:-}" 2>/dev/null; exit 0' TERM
-  while true; do
-    sleep 1800 &
-    nap=$!
-    wait "${nap}"
-    say "heartbeat: still watching"
-  done
-) &
-
-"${BASH}" "${SCRIPT_DIR}/watch-github.sh" "${MAIN_ROOT}/.crystl/watch-github.state" </dev/null &
-
-# In the background so that a signal interrupts `wait` at once. Without --lead,
-# which would leave out the hand itself.
-crystl events --any --type agent_status_changed,worker_notify </dev/null |
-  jq -Rr --unbuffered --arg hand "${HAND}" "${JQ_ROW}"'
-    fromjson? | objects | .type as $type | .data | objects
-    | if $type == "agent_status_changed"
-        and (.shard_id == $hand or .lead_shard_id == $hand) and .agent_status
-      then row(.shard_id; .shard; .agent_status; .awaiting_input; .blocked)
-      elif $type == "worker_notify" and .lead_shard_id == $hand
-      then ["notify", (.shard // "?" | clean),
-            ([.kind // "message", (.text // empty | select(. != ""))] | map(clean) | join(": "))[0:200]]
-           | join("\t")
-      else empty end' |
+report_current() {
+  local id name status reason
   while IFS=$'\t' read -r id name status reason; do
-    if [[ "${id}" == "notify" ]]; then
-      say "${name} notify ${status}"
-    else
-      report "${id}" "${name}" "${status}" "${reason}"
-    fi
-  done &
-wait "$!" || true
+    [[ -z "${id}" ]] || report "${id}" "${name}" "${status}" "${reason}"
+  done <<<"${CURRENT}"
+}
 
-die "the Crystl event stream ended; run this again to resume"
+# The event stream as rows. Without --lead, which would leave out the hand itself.
+stream_rows() {
+  crystl events --any --type agent_status_changed,worker_notify </dev/null |
+    jq -Rr --unbuffered --arg hand "${HAND}" "${JQ_ROW}"'
+      fromjson? | objects | .type as $type | .data | objects
+      | if $type == "agent_status_changed"
+          and (.shard_id == $hand or .lead_shard_id == $hand) and .agent_status
+        then row(.shard_id; .shard; .agent_status; .awaiting_input; .blocked)
+        elif $type == "worker_notify" and .lead_shard_id == $hand
+        then ["notify", (.shard // "?" | clean),
+              ([.kind // "message", (.text // empty | select(. != ""))] | map(clean) | join(": "))[0:200]]
+             | join("\t")
+        else empty end'
+}
+
+# Follow the stream, and start again when it ends. CACHE lives on in this shell,
+# so only what differs from the last line printed for a shard is printed again.
+watch_crystl() {
+  local failures=0 started id name status reason
+  while true; do
+    started=${SECONDS}
+    while IFS=$'\t' read -r id name status reason; do
+      if [[ "${id}" == "notify" ]]; then
+        say "${name} notify ${status}"
+      else
+        report "${id}" "${name}" "${status}" "${reason}"
+      fi
+    done < <(stream_rows)
+    # Ctrl-C can end the stream before the script gets to stop this loop. Wait,
+    # so that stopping prints no warning.
+    sleep 1
+    PROBLEM="the Crystl event stream ended"
+
+    while true; do
+      [[ $((SECONDS - started)) -lt "${HEALTHY}" ]] || failures=0
+      failures=$((failures + 1))
+      if [[ "${failures}" -ge "${MAX_FAILURES}" ]]; then
+        say "WARN: ${PROBLEM}; giving up after ${failures} failures in a row. Start it again with: $(printf '%q' "${SCRIPT}")" >&2
+        exit 1
+      fi
+      say "WARN: ${PROBLEM}; trying again in ${RETRY_DELAY}s" >&2
+      sleep "${RETRY_DELAY}"
+      started=${SECONDS}
+      ! read_court || break
+    done
+    report_current
+  done
+}
+
+PROBLEM=""
+if ! read_court; then
+  say "WARN: ${PROBLEM}" >&2
+  exit 1
+fi
+say "watching the hand and its workers"
+report_current
+
+# The GitHub watcher keeps running, with what it has seen, while the Crystl part
+# starts again. Both run in the background, so that a signal interrupts `wait`.
+"${BASH}" "${SCRIPT_DIR}/watch-github.sh" </dev/null 9>&- &
+github=$!
+watch_crystl 9>&- &
+watcher=$!
+
+# The heartbeat. It also stops the other two if the script is killed outright,
+# which skips the EXIT trap.
+(
+  beat=${SECONDS}
+  while kill -0 "$$" 2>/dev/null; do
+    sleep "${CHECK}"
+    if ((SECONDS - beat >= HEARTBEAT)) && kill -0 "$$" 2>/dev/null; then
+      say "heartbeat: still watching"
+      beat=${SECONDS}
+    fi
+  done
+  stop_trees "${github}" "${watcher}"
+) 9>&- &
+
+# watch_crystl only returns when it gives up.
+status=0
+wait "${watcher}" || status=$?
+exit "${status}"
