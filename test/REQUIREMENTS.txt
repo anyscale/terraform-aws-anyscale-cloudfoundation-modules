@@ -1,3 +1,4 @@
 anyscale>=0.26.125
 boto3
+google-cloud-storage
 python-terraform

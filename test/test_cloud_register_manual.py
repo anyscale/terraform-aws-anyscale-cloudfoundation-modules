@@ -17,7 +17,6 @@ import subprocess
 import sys
 import argparse
 import boto3
-from google.cloud import storage
 import time
 from rich.progress import track
 
@@ -81,34 +80,47 @@ def _add_option(args, option, value):
         args.extend([option, value])
 
 
-def _is_cloud_not_found(output):
-    """Return True when CLI output says the cloud does not exist."""
+# get_cloud_id_and_name in anyscale/cloud_utils.py looks up a cloud by name with
+# POST /api/v2/clouds/find_by_name. A missing cloud is that API's 404, which the
+# CLI formats as an "API Exception (404) from POST ..." error.
+_CLOUD_LOOKUP_NOT_FOUND = "api exception (404) from post /api/v2/clouds/find_by_name"
+
+
+def _is_cloud_not_found(output, cloud_name):
+    """Return True only for get_cloud_id_and_name's missing-cloud error.
+
+    The output must be the 404 from the cloud name lookup. If it names a cloud,
+    the name must be the cloud this run created.
+    """
     text = output.lower()
-    return "404" in text or (
-        "cloud" in text
-        and any(
-            phrase in text
-            for phrase in (
-                "not found",
-                "could not find",
-                "cannot find",
-                "does not exist",
-                "no such",
-                "no cloud",
-            )
-        )
+    if _CLOUD_LOOKUP_NOT_FOUND not in text or "reason: not found" not in text:
+        return False
+    named_clouds = re.findall(
+        r"cloud\s+(?:with\s+name|named)\s+\\?['\"]([^'\"\\]+)", text
     )
+    named_clouds += re.findall(r"cloud\s+\\?['\"]([^'\"\\]+)", text)
+    if not named_clouds:
+        named_clouds = [
+            name.rstrip(".,;")
+            for name in re.findall(
+                r"cloud\s+(?:with\s+name|named)\s+([^\s,;}]+)", text
+            )
+        ]
+    if named_clouds and any(name != cloud_name.lower() for name in named_clouds):
+        return False
+    return True
 
 
-def _run_anyscale_command(args, ignore_not_found=False):
+def _run_anyscale_command(args, ignore_not_found_for_cloud=None):
     """Run an anyscale CLI command and raise if it exits non-zero.
 
-    With ignore_not_found, a failure reporting that the cloud does not exist is
-    not an error. Returns False in that case and True otherwise.
+    With ignore_not_found_for_cloud set to a cloud name, a missing-cloud error
+    (the cloud name lookup 404) is not an error. Returns False in that case and
+    True otherwise. The command's output is always printed.
     """
     command = ["anyscale", *args]
     print(f"Running: {' '.join(command)}")
-    if not ignore_not_found:
+    if ignore_not_found_for_cloud is None:
         result = subprocess.run(command, check=False)
         if result.returncode != 0:
             raise RuntimeError(
@@ -117,14 +129,16 @@ def _run_anyscale_command(args, ignore_not_found=False):
         return True
 
     result = subprocess.run(command, check=False, capture_output=True, text=True)
-    output = f"{result.stdout or ''}{result.stderr or ''}"
-    if result.returncode != 0 and _is_cloud_not_found(output):
-        print("Cloud record not found; there is nothing to delete.")
-        return False
     if result.stdout:
         print(result.stdout, end="")
     if result.stderr:
         print(result.stderr, end="", file=sys.stderr)
+    if result.returncode != 0 and _is_cloud_not_found(
+        f"{result.stdout or ''}\n{result.stderr or ''}",
+        ignore_not_found_for_cloud,
+    ):
+        print("Cloud record not found; there is nothing to delete.")
+        return False
     if result.returncode != 0:
         raise RuntimeError(
             f"Command failed with exit code {result.returncode}: {' '.join(command)}"
@@ -186,18 +200,105 @@ def _register_gcp_cloud(cloud_name, stdout_dict):
 
 
 def _verify_cloud(cloud_name, functional_verify):
-    """Verify a cloud using the public anyscale cloud verify command."""
-    args = ["cloud", "verify", "--name", cloud_name, "--strict", "--yes"]
-    _add_option(args, "--functional-verify", functional_verify)
-    _run_anyscale_command(args)
+    """Verify a cloud with CloudController directly.
+
+    In Anyscale CLI 0.26.125 the `anyscale cloud verify` command returns
+    CloudController().verify_cloud(...), but Click ignores command return
+    values and exits 0, so a failed verification looks like a pass. Call the
+    controller here and treat anything except True as a failure.
+    """
+    from anyscale.controllers.cloud_controller import CloudController
+
+    verified = CloudController().verify_cloud(
+        cloud_name=cloud_name,
+        cloud_id=None,
+        functional_verify=functional_verify,
+        strict=True,
+        yes=True,
+    )
+    if verified is not True:
+        raise RuntimeError(f"CloudController.verify_cloud returned {verified!r}")
 
 
 def _delete_cloud(cloud_name, ignore_not_found=False):
     """Delete a cloud using the public anyscale cloud delete command."""
     return _run_anyscale_command(
         ["cloud", "delete", "--name", cloud_name, "--yes"],
-        ignore_not_found=ignore_not_found,
+        ignore_not_found_for_cloud=cloud_name if ignore_not_found else None,
     )
+
+
+def _empty_s3_bucket(bucket_name, failures):
+    """Delete every object version and delete marker in an S3 bucket.
+
+    Records exceptions and per-object errors S3 returns in delete_objects'
+    Errors list as failures so the caller still destroys the Terraform state.
+    """
+    print(f"Emptying s3 bucket {bucket_name}...")
+    try:
+        s3_client = boto3.client("s3")
+        object_response_paginator = s3_client.get_paginator("list_object_versions")
+        delete_marker_list = []
+        version_list = []
+        for object_response_itr in object_response_paginator.paginate(
+            Bucket=bucket_name
+        ):
+            if "DeleteMarkers" in object_response_itr:
+                for delete_marker in object_response_itr["DeleteMarkers"]:
+                    delete_marker_list.append(
+                        {
+                            "Key": delete_marker["Key"],
+                            "VersionId": delete_marker["VersionId"],
+                        }
+                    )
+
+            if "Versions" in object_response_itr:
+                for version in object_response_itr["Versions"]:
+                    version_list.append(
+                        {"Key": version["Key"], "VersionId": version["VersionId"]}
+                    )
+
+        delete_error_count = 0
+        for i in range(0, len(delete_marker_list), 1000):
+            response = s3_client.delete_objects(
+                Bucket=bucket_name,
+                Delete={"Objects": delete_marker_list[i : i + 1000], "Quiet": True},
+            )
+            print(response)
+            for error in response.get("Errors") or []:
+                delete_error_count += 1
+                failures.append(
+                    f"Failed to delete S3 object {error.get('Key', '<unknown>')} "
+                    f"(version {error.get('VersionId', '<unknown>')}) from bucket "
+                    f"{bucket_name}: {error.get('Code', '<unknown>')} "
+                    f"{error.get('Message', '')}".strip()
+                )
+
+        for i in range(0, len(version_list), 1000):
+            response = s3_client.delete_objects(
+                Bucket=bucket_name,
+                Delete={"Objects": version_list[i : i + 1000], "Quiet": True},
+            )
+            print(response)
+            for error in response.get("Errors") or []:
+                delete_error_count += 1
+                failures.append(
+                    f"Failed to delete S3 object {error.get('Key', '<unknown>')} "
+                    f"(version {error.get('VersionId', '<unknown>')}) from bucket "
+                    f"{bucket_name}: {error.get('Code', '<unknown>')} "
+                    f"{error.get('Message', '')}".strip()
+                )
+
+        if delete_error_count:
+            print(
+                f"Error emptying s3 bucket {bucket_name}: "
+                f"{delete_error_count} object(s) could not be deleted"
+            )
+        else:
+            print(f"S3 bucket {bucket_name} emptied successfully")
+    except Exception as e:
+        failures.append(f"Emptying S3 bucket {bucket_name} failed: {e}")
+        print(f"Error emptying s3 bucket {bucket_name}: {e}")
 
 
 def _verify_and_delete_cloud(
@@ -315,42 +416,8 @@ def start_aws_test(branch_name: str, local_path: str):
     )
 
     ## Emptying the s3 bucket.
-    print(f"Emptying s3 bucket {s3_bucket_id}...")
-    s3_client = boto3.client("s3")
-    object_response_paginator = s3_client.get_paginator("list_object_versions")
-    delete_marker_list = []
-    version_list = []
-    for object_response_itr in object_response_paginator.paginate(Bucket=s3_bucket_id):
-        if "DeleteMarkers" in object_response_itr:
-            for delete_marker in object_response_itr["DeleteMarkers"]:
-                delete_marker_list.append(
-                    {
-                        "Key": delete_marker["Key"],
-                        "VersionId": delete_marker["VersionId"],
-                    }
-                )
+    _empty_s3_bucket(s3_bucket_id, failures)
 
-        if "Versions" in object_response_itr:
-            for version in object_response_itr["Versions"]:
-                version_list.append(
-                    {"Key": version["Key"], "VersionId": version["VersionId"]}
-                )
-
-    for i in range(0, len(delete_marker_list), 1000):
-        response = s3_client.delete_objects(
-            Bucket=s3_bucket_id,
-            Delete={"Objects": delete_marker_list[i : i + 1000], "Quiet": True},
-        )
-        print(response)
-
-    for i in range(0, len(version_list), 1000):
-        response = s3_client.delete_objects(
-            Bucket=s3_bucket_id,
-            Delete={"Objects": version_list[i : i + 1000], "Quiet": True},
-        )
-        print(response)
-
-    print(f"S3 bucket {s3_bucket_id} emptied successfully")
     ## Destroy the terraform.
     print("Destroying anyscale_v2_e2e_public aws terraform...")
     return_code, stdout, stderr = tf.destroy(force=IsNotFlagged, auto_approve=IsFlagged)
@@ -370,6 +437,9 @@ def start_gcp_test(
     anyscale_org_id: str,
     root_folder_number: str,
 ):
+    # Imported here so an AWS-only run does not need google-cloud-storage.
+    from google.cloud import storage
+
     if local_path:
         print("Using local path...")
         working_dir = local_path
@@ -433,13 +503,17 @@ def start_gcp_test(
     )
 
     ## Emptying bucket
-    print(f"Emptying bucket {bucket_name}...")
-    storage_client = storage.Client()
-    bucket = storage_client.bucket(bucket_name)
-    # get all objects and delete them
-    blobs = bucket.list_blobs()
-    for blob in track(blobs, description=f"Emptying bucket {bucket_name}"):
-        blob.delete()
+    try:
+        print(f"Emptying bucket {bucket_name}...")
+        storage_client = storage.Client()
+        bucket = storage_client.bucket(bucket_name)
+        # get all objects and delete them
+        blobs = bucket.list_blobs()
+        for blob in track(blobs, description=f"Emptying bucket {bucket_name}"):
+            blob.delete()
+    except Exception as e:
+        failures.append(f"Emptying bucket {bucket_name} failed: {e}")
+        print(f"Error emptying bucket {bucket_name}: {e}")
 
     ## Destroy the terraform.
     print("Destroying anyscale_v2_e2e_public gcp terraform...")
