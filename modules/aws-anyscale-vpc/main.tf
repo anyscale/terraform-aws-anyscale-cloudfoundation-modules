@@ -19,10 +19,9 @@ locals {
   use_az_var = var.module_enabled && length(var.availability_zones) > 0
   # use_default_azs = var.module_enabled && !(local.use_az_ids || local.use_az_var)
 
-  # Create a map of AZ IDs to AZ names (and the reverse),
+  # Create a map of AZ IDs to AZ names,
   # but fail safely, because AZ IDs are not always available.
   az_id_map = try(zipmap(data.aws_availability_zones.default[0].zone_ids, data.aws_availability_zones.default[0].names), {})
-  # az_name_map = try(zipmap(data.aws_availability_zones.default[0].names, data.aws_availability_zones.default[0].zone_ids), {})
 
   # Create a map of options, not necessarily all filled in, to separate creating the option
   # from selecting the option, making the code easier to understand.
