@@ -7,7 +7,7 @@ resources with that ID and narrows the control plane role.
 This example builds:
 - An Anyscale Cloud that uses the resources below
 - A VPC with an internet gateway and publicly routed subnets (no private subnets)
-- Security groups that allow the Anyscale control plane to reach the clusters
+- Security groups that allow access to the clusters from the addresses you choose
 - IAM roles for the control plane and the data plane, plus additional data plane policies
 - An S3 bucket and bucket policy
 
@@ -96,8 +96,9 @@ import that cloud instead of creating a new one.
    anyscale_cloud_id   = "cld_1234567890abcdef"
    ```
 
-   Keep `anyscale_external_id` set to the cloud's external ID. This example puts your organization ID and a dash in
-   front of that value, so enter only the part that follows `<organization ID>-`.
+   Leave `anyscale_external_id` as it is, even if your value already includes your organization ID. A different value
+   replaces the cloud. If you no longer have the value, take the cloud's external ID and remove the first
+   `<organization ID>-` from it.
 
 2. Run:
 
