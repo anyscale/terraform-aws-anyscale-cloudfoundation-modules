@@ -3,7 +3,7 @@
   <a href="https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/actions"><img style="display:inline" alt="Build Status" src="https://img.shields.io/github/actions/workflow/status/anyscale/terraform-aws-anyscale-cloudfoundation-modules/main.yml?style=for-the-badge"></a>
   <a href="https://github.com/hashicorp/terraform/releases"><img style="display:inline" alt="Terraform Version" src="https://img.shields.io/badge/terraform-1.9.x+%20-623CE4.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
   <a href="https://github.com/opentofu/opentofu/releases"><img style="display:inline" alt="OpenTofu Version" src="https://img.shields.io/badge/opentofu-1.9.0+%20-623CE4.svg?logo=opentofu&amp;logoColor=black&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
-  <a href="https://github.com/terraform-providers/terraform-provider-aws/releases"><img style="display:inline" alt="AWS Provider Version" src="https://img.shields.io/badge/AWS-5.+_or_6.+-F8991D.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
+  <a href="https://github.com/terraform-providers/terraform-provider-aws/releases"><img style="display:inline" alt="AWS Provider Version" src="https://img.shields.io/badge/AWS-6.37+-F8991D.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
   <a href="https://docs.anyscale.com/reference/quickstart-cli"><img style="display:inline" alt="Anyscale CLI" src="https://img.shields.io/badge/anyscale%20cli-0.26.125+-0066FF.svg?style=for-the-badge&amp;labelColor=CCE0FF&amp;logo=data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAzIiBoZWlnaHQ9IjIwMyIgdmlld0JveD0iMCAwIDIwMyAyMDMiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xNDMuNzg5IDEwNC42NzVMMTE2LjMyMyAxNTIuMjUySDE3MS42MzVDMTczLjY2NiAxNTIuMjUyIDE3NS41NDUgMTUxLjE3IDE3Ni41NyAxNDkuNDA1TDIwMi4zOTUgMTA0LjY3NUgxNDMuNzg5WiIgZmlsbD0iIzAwNjZGRiIvPgo8cGF0aCBkPSJNMjAyLjM5NSA5OC4zMjUzTDE3Ni41NyA1My41OTQ5QzE3NS41NTUgNTEuODI5NiAxNzMuNjc2IDUwLjc0NzYgMTcxLjYzNSA1MC43NDc2SDExNi4zMjNMMTQzLjc4OSA5OC4zMjUzSDIwMi4zOTVaIiBmaWxsPSIjMDA2NkZGIi8+CjxwYXRoIGQ9Ik02MS4zODk0IDUwLjc0NzZIMTE2LjMyMkw4OC42NjYxIDIuODQ3MjZDODcuNjUwNiAxLjA4MTk2IDg1Ljc3MTQgMCA4My43MzA5IDBIMzIuMDgxNkw2MS4zNzk5IDUwLjc0NzZINjEuMzg5NFoiIGZpbGw9IiMwMDY2RkYiLz4KPHBhdGggZD0iTTI2LjU4NjQgMy4xNjk5NUwwLjc2MTc2NCA0Ny45MDA0Qy0wLjI1Mzc1OCA0OS42NjU3IC0wLjI1Mzc1OCA1MS44Mjk2IDAuNzYxNzY0IDUzLjU5NDlMMjguNDE4MSAxMDEuNDk1TDU1Ljg4NDcgNTMuOTE3NkwyNi41ODY0IDMuMTY5OTVaIiBmaWxsPSIjMDA2NkZGIi8+CjxwYXRoIGQ9Ik01NS44OTQyIDE0OS4wNzNMMjguNDI3NiAxMDEuNDk1TDAuNzYxNzY0IDE0OS40MDVDLTAuMjUzNzU4IDE1MS4xNyAtMC4yNTM3NTggMTUzLjMzNCAwLjc2MTc2NCAxNTUuMUwyNi41ODY0IDE5OS44M0w1NS44ODQ3IDE0OS4wODJMNTUuODk0MiAxNDkuMDczWiIgZmlsbD0iIzAwNjZGRiIvPgo8cGF0aCBkPSJNMzIuMDgxNiAyMDNIODMuNzMwOUM4NS43NjE5IDIwMyA4Ny42NDExIDIwMS45MTggODguNjY2MSAyMDAuMTUzTDExNi4zMjIgMTUyLjI1Mkg2MS4zODk0TDMyLjA5MTEgMjAzSDMyLjA4MTZaIiBmaWxsPSIjMDA2NkZGIi8+Cjwvc3ZnPg=="></a>
 </p>
 
@@ -16,9 +16,9 @@
 
 ## AWS Cloud Resources
 
-For deploying Anyscale on AWS, the minimum required resources are detailed in the [Anyscale AWS Deployment Guide](https://docs.anyscale.com/administration/cloud-deployment/deploy-aws-cloud). This can be used to build the resources to support Customer Defined Networking Clouds (diagrammed below) as well as a Direct Networking clouds.
+For deploying Anyscale on AWS, the minimum required resources are detailed in the [Anyscale AWS Deployment Guide](https://docs.anyscale.com/administration/cloud-deployment/deploy-aws-cloud). This can be used to build the resources to support Customer Defined Networking Clouds (diagrammed below) as well as Direct Networking clouds.
 
-<img src="https://docs.anyscale.com/assets/images/aws-customer-defined-2ec2f924ecfe532b9ac8c30376c32aa4.png" alt="Customer Defined Networking" width="800"/>
+<img src="https://docs.anyscale.com/assets/images/aws-customer-defined-8aa89173503e86a25a0f47d3b58363fb.png" alt="Customer Defined Networking" width="800"/>
 
 To streamline long-term management and to enable customization, we've modularized the resources into the following Terraform sub-modules:
 
@@ -40,7 +40,10 @@ If you choose to disable a module, the responsibility to create and manage that 
 
 
 ### Examples
-The examples folder has a couple common use cases that have been tested. These include:
+The [examples folder](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples) has complete configurations to copy. Every example but one registers the Anyscale Cloud too, through the [Anyscale Terraform provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one `terraform apply` builds the AWS resources and creates the cloud. The exception is `anyscale-v2`, which prints an `anyscale cloud register` command to run with the Anyscale CLI. The examples that register the cloud read your Anyscale API token from `ANYSCALE_CLI_TOKEN`, or from the file that `anyscale login` writes.
+
+These include:
+- [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) - Build a stack with the fewest possible parameters - register the Cloud with the Anyscale CLI.
 - [anyscale-v2-commonname](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-commonname) - Build everything - use a common name for all resources.
 - [anyscale-v2-existing-vpc](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-existing-vpc) - Pass in an existing VPC and Subnets - build everything else.
 - [anyscale-v2-privatesubnets](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2-privatesubnets) - Build everything - only provide Anyscale cluster access to private subnets that are behind a NAT GW.
@@ -55,14 +58,17 @@ Additional examples can be requested via an [issues] ticket.
 #### IAM sub-module
 
 ##### External ID
-Anyscale clouds can now be registered with an [external ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html). This value needs to begin with your Anyscale organization ID. To do this, you can pass in the variable `anyscale_external_id`. Previously, we needed to run the cloud registration command to create a cloud ID, which was then used in the external ID. This meant running the modules a second time. Now, with the updated CLI, you can skip this extra step, streamlining the registration process.
-
-This requires the Anyscale CLI v0.26.30 or newer.
+Anyscale clouds can be registered with an [external ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html). The value must begin with your Anyscale organization ID, and the Anyscale services require that prefix. The module adds it: set `anyscale_org_id`, and pass only your own part in `anyscale_external_id`.
 
 ex:
 ```hcl
-anyscale_external_id = 'org_1234567890abcdef-1234567890abcdef'
+anyscale_org_id      = "org_1234567890abcdef"
+anyscale_external_id = "1234567890abcdef"
 ```
+
+With an external ID set, the trust policy no longer depends on the cloud ID, so you don't need to run the module again after the cloud exists just to update it.
+
+If you already set `anyscale_external_id` with your organization ID included, keep that value as it is: it is part of the trust policy and of the cloud, and changing it replaces the cloud.
 
 ##### Cloudwatch Logs Policy
 By default, we do not create the IAM policies for enabling [Cloudwatch logging](https://docs.anyscale.com/monitoring/exporting-logs). This can be enabled by setting the variable `create_cluster_node_cloudwatch_policy` to `true`.
@@ -70,14 +76,6 @@ By default, we do not create the IAM policies for enabling [Cloudwatch logging](
 ex:
 ```hcl
 create_cluster_node_cloudwatch_policy = true
-```
-
-To scope down permissions for this even further, make sure to provide the Anyscale Cloud ID and the Anyscale Org ID parameters. Full ex:
-
-```hcl
-create_cluster_node_cloudwatch_policy = true
-anyscale_cloud_id   = "cld_1234567890abcdefg"
-anyscale_org_id     = "org_1234567890abcdefg"
 ```
 
 #### MemoryDB sub-module
@@ -93,13 +91,11 @@ create_memorydb_resources = true
 
 Terraform 1.9.0 or later, or OpenTofu 1.9.0 or later, is required.
 
-The following is the bare-minimum requirements for executing the module. More detailed examples can be found above.
+The following is the bare-minimum configuration for the module. More detailed examples can be found above.
 
 ```hcl
 module "aws_anyscale_v2" {
   source = "anyscale/anyscale-cloudfoundation-modules/aws"
-
-  anyscale_cloud_id   = "cld_abcdefghijklmnop1234567890"
 
   # VPC Related
   anyscale_vpc_cidr_block     = "172.24.0.0/16"
@@ -110,31 +106,31 @@ module "aws_anyscale_v2" {
 }
 ```
 
+Once the cloud exists, set `anyscale_cloud_id` as well: it tags the resources with the cloud ID and limits the control plane IAM role to resources that carry that tag.
+
 ### Cloud Registration Command
 
-Each example includes an example `anyscale cloud register` command for creating the Cloud.
+The [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example prints an `anyscale cloud register` command, and that is how it registers the Cloud. The other examples register the Cloud with the Anyscale provider during `terraform apply`, so they don't print one.
 
 Example Anyscale Cloud registration command for AWS:
 ```bash
 anyscale cloud register --provider aws \
---name anyscale-cloud \
---region us-west-2 \
---vpc-id vpc-abcdefghijklmnopq \
---subnet-ids subnet-abcdefghijklmnop1,subnetabcdefghijklmnop2,subnet-abcdefghijklmnop5 \
---security-group-ids sg-abcdefghijklmnopq \
---s3-bucket-id anyscale-tf-abcdefgh1234 \
---anyscale-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-crossacct-iam-role \
---instance-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-cluster-node-role \
---efs-id fs-abcdefghijklmnopq \
---memorydb-cluster-id anyscale-tf-abcdefgh1234 \
---external-id org_1234567890abcdef-abcdefgh1234 \
---private-network \
---functional-verify workspace,service
+  --name <CUSTOMER_DEFINED_NAME> \
+  --region us-west-2 \
+  --vpc-id vpc-abcdefghijklmnopq \
+  --subnet-ids subnet-abcdefghijklmnop1,subnet-abcdefghijklmnop2,subnet-abcdefghijklmnop3 \
+  --security-group-ids sg-abcdefghijklmnopq \
+  --s3-bucket-id anyscale-tf-abcdefgh1234 \
+  --anyscale-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-crossacct-iam-role \
+  --instance-iam-role-id arn:aws:iam::123456789012:role/anyscale-tf-abcdefgh1234-cluster-node-role \
+  --efs-id fs-abcdefghijklmnopq
 ```
+
+Replace `<CUSTOMER_DEFINED_NAME>` with a name of your choosing. If you set an external ID, add `--external-id org_1234567890abcdef-my-cloud`: the CLI takes the full value, with your organization ID in front, while the module takes only your own part and adds the prefix. See [External ID](#external-id) above.
 
 ### Cloud Resource Creation Command
 
-All example modules now include an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds.
+The [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) example includes an `anyscale_cloud_resource_yaml` output that generates a YAML configuration file compatible with the `anyscale cloud resource create` command to enable multi-resource Clouds.
 
 Once a Cloud is initialized using `anyscale cloud register`, additional resources can be added using the following command:
 
@@ -167,8 +163,6 @@ aws_config:
 ## Reporting Issues
 
 We use GitHub [Issues] to track community reported issues and missing features.
-
-## Known Issues/Untested
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
