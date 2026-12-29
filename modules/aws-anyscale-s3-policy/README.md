@@ -5,7 +5,7 @@
   <a href="https://github.com/terraform-providers/terraform-provider-aws/releases"><img style="display:inline" alt="AWS Provider Version" src="https://img.shields.io/badge/AWS-5.+_or_6.+-F8991D.svg?logo=terraform&amp;style=for-the-badge&amp;labelColor=DDDDDD"></a>
 </p>
 
-# aws-anyscale-vpc
+# aws-anyscale-s3-policy
 This sub-module creates the default S3 resources needed for Anyscale to work in a customers environment. It should be used from the [root module](../../README.md).
 
 <!-- BEGIN_TF_DOCS -->

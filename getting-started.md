@@ -16,7 +16,7 @@ It does not create:
 
 ## Prerequisites
 1. An AWS account
-2. Terraform installed on your local laptop (version 1.0.0 or later)
+2. Terraform installed on your local laptop (version 1.9.0 or later)
    1. You can install terraform on a mac with `brew` via `brew install terraform`. Other [install options](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli) are available.
 3. AWS CLI (awscli) installed on your local laptop
    1. You can install the aws cli with `brew` via `brew install awscli`. Other [install options](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) are available.

@@ -56,3 +56,4 @@ This module depends on:
 - `aws-anyscale-vpc` module for VPC resources
 - `aws-anyscale-securitygroups` module for security group configuration
 - AWS provider with appropriate permissions for MemoryDB resources
+- Terraform >= 1.9.0

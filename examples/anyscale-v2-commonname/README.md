@@ -15,6 +15,7 @@ This will build:
 ## To execute
 A general understanding of Terraform and AWS are useful for executing this Terraform. For a high level overview of both,
 please see the [getting started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md).
+Terraform 1.9.0 or later is required.
 
 ## Using with Anyscale CLI
 

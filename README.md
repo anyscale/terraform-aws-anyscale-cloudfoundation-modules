@@ -90,6 +90,8 @@ create_memorydb_resources = true
 
 ## Usage
 
+Terraform 1.9.0 or later is required.
+
 The following is the bare-minimum requirements for executing the module. More detailed examples can be found above.
 
 ```hcl

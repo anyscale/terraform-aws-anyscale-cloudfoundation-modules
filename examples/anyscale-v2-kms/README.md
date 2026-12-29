@@ -8,6 +8,7 @@ In this example, the EFS and S3 will use a shared KMS Key; however, each could b
 ## To execute
 A general understanding of Terraform and AWS is helpful for understanding how to execute this Terraform. For a high-level overview of both,
 please see the [Getting Started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md).
+Terraform 1.9.0 or later is required.
 
 ## Using with the Anyscale CLI
 
