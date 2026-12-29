@@ -21,7 +21,7 @@ It does not create:
 3. AWS CLI (awscli) installed on your local laptop
    1. You can install the aws cli with `brew` via `brew install awscli`. Other [install options](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) are available.
 4. Git CLI installed on your local laptop.
-5. Anyscale CLI installed on your local laptop needs to be 0.26.40 or newer. You can install/upgrade your cli with: `pip install anyscale --upgrade`
+5. Anyscale CLI installed on your local laptop needs to be 0.26.125 or newer. You can install/upgrade your cli with: `pip install anyscale --upgrade`
 6. Basic understanding of Terraform and Infrastructure as Code
 
 #### Required AWS user permissions
