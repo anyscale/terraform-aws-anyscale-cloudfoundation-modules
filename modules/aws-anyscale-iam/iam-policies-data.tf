@@ -51,8 +51,7 @@ data "aws_iam_policy_document" "iam_anyscale_crossacct_assumerole_policy" {
 }
 
 #Allow wildcard resources as these are locked down in other ways
-#trivy:ignore:avd-aws-0342 trivy:ignore:avd-aws-0057
-#trivy:ignore:avd-aws-0342 trivy:ignore:avd-aws-0342
+#trivy:ignore:avd-aws-0342:PassRole is scoped to the Anyscale cluster role and instance profile ARNs
 data "aws_iam_policy_document" "iam_anyscale_steadystate_policy" {
   #checkov:skip=CKV_AWS_111:Write access required for these items
   #checkov:skip=CKV_AWS_356:Wildcards allowed for these items
@@ -346,7 +345,6 @@ data "aws_iam_policy_document" "iam_anyscale_steadystate_policy" {
     }
   }
 
-  #trivy:ignore:avd-aws-0057
   statement {
     sid    = "ResourceManagementExtended"
     effect = "Allow"

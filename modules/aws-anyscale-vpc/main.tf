@@ -107,7 +107,6 @@ resource "aws_flow_log" "anyscale_vpc" {
 }
 
 
-#trivy:ignore:avd-aws-0017
 resource "aws_cloudwatch_log_group" "anyscale_vpc" {
   #checkov:skip=CKV_AWS_338:Cloudwatch Log Group retention is variable.
   count = var.module_enabled && var.create_flow_log_cloudwatch_log_group ? 1 : 0
@@ -174,7 +173,6 @@ resource "aws_iam_policy" "vpc_flow_log_cloudwatch" {
   )
 }
 
-#trivy:ignore:avd-aws-0057
 data "aws_iam_policy_document" "vpc_flow_log_cloudwatch" {
   #checkov:skip=CKV_AWS_356:Wildcard resource allowed in IAM policy
   count = var.module_enabled && var.create_flow_log_cloudwatch_iam_role ? 1 : 0
