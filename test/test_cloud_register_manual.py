@@ -12,6 +12,7 @@
 # 4. Run this script in product repo.
 
 from datetime import datetime
+import os
 import re
 import subprocess
 import sys
@@ -111,39 +112,34 @@ def _is_cloud_not_found(output, cloud_name):
     return True
 
 
-def _run_anyscale_command(args, ignore_not_found_for_cloud=None):
-    """Run an anyscale CLI command and raise if it exits non-zero.
+def _run_anyscale_command(args):
+    """Run an anyscale CLI command with no stdin and raise if it exits non-zero.
 
-    With ignore_not_found_for_cloud set to a cloud name, a missing-cloud error
-    (the cloud name lookup 404) is not an error. Returns False in that case and
-    True otherwise. The command's output is always printed.
+    With no stdin, a prompt fails with Abort instead of hanging.
     """
     command = ["anyscale", *args]
     print(f"Running: {' '.join(command)}")
-    if ignore_not_found_for_cloud is None:
-        result = subprocess.run(command, check=False)
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"Command failed with exit code {result.returncode}: {' '.join(command)}"
-            )
-        return True
-
-    result = subprocess.run(command, check=False, capture_output=True, text=True)
-    if result.stdout:
-        print(result.stdout, end="")
-    if result.stderr:
-        print(result.stderr, end="", file=sys.stderr)
-    if result.returncode != 0 and _is_cloud_not_found(
-        f"{result.stdout or ''}\n{result.stderr or ''}",
-        ignore_not_found_for_cloud,
-    ):
-        print("Cloud record not found; there is nothing to delete.")
-        return False
+    result = subprocess.run(command, check=False, stdin=subprocess.DEVNULL)
     if result.returncode != 0:
         raise RuntimeError(
             f"Command failed with exit code {result.returncode}: {' '.join(command)}"
         )
     return True
+
+
+def _strip_ansi(text):
+    return re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text)
+
+
+def _delete_reported_cleanup_failure(output):
+    """Return True if delete's output says cloud resource cleanup failed.
+
+    cloud_controller.py logs that message and still deletes the record, exiting
+    0. Allow for ANSI colouring and line wrapping by stripping escapes and
+    collapsing whitespace before matching.
+    """
+    text = re.sub(r"\s+", " ", _strip_ansi(output))
+    return bool(re.search(r"failed to clean up\b.*?\bresources\b", text, re.IGNORECASE))
 
 
 def _register_aws_cloud(cloud_name, stdout_dict):
@@ -209,23 +205,57 @@ def _verify_cloud(cloud_name, functional_verify):
     """
     from anyscale.controllers.cloud_controller import CloudController
 
-    verified = CloudController().verify_cloud(
-        cloud_name=cloud_name,
-        cloud_id=None,
-        functional_verify=functional_verify,
-        strict=True,
-        yes=True,
-    )
+    old_stdin = sys.stdin
+    sys.stdin = open(os.devnull, "r")
+    try:
+        verified = CloudController().verify_cloud(
+            cloud_name=cloud_name,
+            cloud_id=None,
+            functional_verify=functional_verify,
+            strict=True,
+            yes=True,
+        )
+    finally:
+        sys.stdin.close()
+        sys.stdin = old_stdin
     if verified is not True:
         raise RuntimeError(f"CloudController.verify_cloud returned {verified!r}")
 
 
 def _delete_cloud(cloud_name, ignore_not_found=False):
-    """Delete a cloud using the public anyscale cloud delete command."""
-    return _run_anyscale_command(
-        ["cloud", "delete", "--name", cloud_name, "--yes"],
-        ignore_not_found_for_cloud=cloud_name if ignore_not_found else None,
+    """Delete a cloud using the public anyscale cloud delete command.
+
+    Always captures and prints the delete output, with no stdin so prompts
+    abort. Returns "deleted", "not_found" (only when ignore_not_found is set
+    and the error is the cloud-name lookup 404), or "cleanup_failed" when the
+    CLI logged a resource cleanup failure but exited 0.
+    """
+    command = ["anyscale", "cloud", "delete", "--name", cloud_name, "--yes"]
+    print(f"Running: {' '.join(command)}")
+    result = subprocess.run(
+        command,
+        check=False,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
     )
+    stdout = result.stdout or ""
+    stderr = result.stderr or ""
+    if stdout:
+        print(stdout, end="")
+    if stderr:
+        print(stderr, end="", file=sys.stderr)
+    output = f"{stdout}\n{stderr}"
+    if result.returncode != 0:
+        if ignore_not_found and _is_cloud_not_found(output, cloud_name):
+            print("Cloud record not found; there is nothing to delete.")
+            return "not_found"
+        raise RuntimeError(
+            f"Command failed with exit code {result.returncode}: {' '.join(command)}"
+        )
+    if _delete_reported_cleanup_failure(output):
+        return "cleanup_failed"
+    return "deleted"
 
 
 def _empty_s3_bucket(bucket_name, failures):
@@ -301,41 +331,187 @@ def _empty_s3_bucket(bucket_name, failures):
         print(f"Error emptying s3 bucket {bucket_name}: {e}")
 
 
-def _verify_and_delete_cloud(
-    cloud_name, functional_verify, registration_failed, failures
-):
-    """Wait for the cloud, verify and delete it, recording failures."""
-    if registration_failed:
-        print(
-            "Skipping cloud verification because registration failed; trying to "
-            "delete any cloud record that registration may have created."
-        )
-    else:
-        # pause for 3 min to wait for Anyscale to be ready
-        for i in track(range(60 * 3), description="Waiting for Anyscale to ready..."):
-            time.sleep(1)
-
-        try:
-            _verify_cloud(cloud_name, functional_verify=functional_verify)
-        except Exception as e:
-            failures.append(f"Cloud verification failed: {e}")
-            print(f"Error verifying cloud: {e}")
-
-    ## Delete the cloud. Registration can fail after it created the cloud
-    ## record (the CLI tries to remove it, but that cleanup call can fail), so
-    ## also try to delete after a failed registration and accept "not found".
+def _empty_gcp_bucket(bucket_name, failures, storage):
+    """Delete every object in a GCP storage bucket."""
     try:
-        print("Deleting cloud...")
-        deleted = _delete_cloud(cloud_name, ignore_not_found=registration_failed)
-        if deleted:
-            print("Cloud deleted successfully")
+        print(f"Emptying bucket {bucket_name}...")
+        storage_client = storage.Client()
+        bucket = storage_client.bucket(bucket_name)
+        blobs = bucket.list_blobs()
+        for blob in track(blobs, description=f"Emptying bucket {bucket_name}"):
+            blob.delete()
     except Exception as e:
-        failures.append(
-            f"Cloud deletion failed: {e}. The cloud {cloud_name} may still exist "
-            "in Anyscale and must be deleted by hand with "
-            f"`anyscale cloud delete --name {cloud_name}`."
+        failures.append(f"Emptying bucket {bucket_name} failed: {e}")
+        print(f"Error emptying bucket {bucket_name}: {e}")
+
+
+def _cleanup_after_apply(
+    provider,
+    cloud_name,
+    registration_attempted,
+    registration_failed,
+    bucket_name,
+    empty_bucket,
+    tf,
+    failures,
+):
+    """Try cloud deletion, bucket emptying, Terraform destroy, then the summary."""
+    if registration_attempted:
+        ## Delete the cloud. Registration can fail after it created the cloud
+        ## record (the CLI tries to remove it, but that cleanup call can fail),
+        ## so also try to delete after a failed registration and accept
+        ## "not found".
+        try:
+            print("Deleting cloud...")
+            delete_result = _delete_cloud(
+                cloud_name, ignore_not_found=registration_failed
+            )
+            if delete_result == "deleted":
+                print("Cloud deleted successfully")
+            elif delete_result == "cleanup_failed":
+                failures.append(
+                    "Cloud deletion reported a resource cleanup failure; resources "
+                    f"may be left in the cloud account for cloud {cloud_name}."
+                )
+                print(
+                    "Error deleting cloud: the CLI reported a resource cleanup "
+                    "failure; resources may be left in the cloud account."
+                )
+        except KeyboardInterrupt:
+            failures.append(
+                f"Interrupted by Ctrl-C during cloud deletion; the cloud {cloud_name} "
+                "may still exist in Anyscale and must be deleted by hand with "
+                f"`anyscale cloud delete --name {cloud_name}`."
+            )
+            print("Interrupted during cloud deletion; the cloud may still exist.")
+        except Exception as e:
+            failures.append(
+                f"Cloud deletion failed: {e}. The cloud {cloud_name} may still exist "
+                "in Anyscale and must be deleted by hand with "
+                f"`anyscale cloud delete --name {cloud_name}`."
+            )
+            print(f"Error deleting cloud: {e}")
+
+    if bucket_name is not None:
+        try:
+            empty_bucket(bucket_name, failures)
+        except KeyboardInterrupt:
+            failures.append(
+                f"Interrupted by Ctrl-C while emptying bucket {bucket_name}; the "
+                "bucket may still contain objects."
+            )
+            print(f"Interrupted while emptying bucket {bucket_name}.")
+
+    resources_destroyed = False
+    try:
+        print(f"Destroying {provider.lower()} terraform...")
+        return_code, destroy_stdout, destroy_stderr = tf.destroy(
+            force=IsNotFlagged, auto_approve=IsFlagged
         )
-        print(f"Error deleting cloud: {e}")
+    except KeyboardInterrupt:
+        failures.append(
+            f"Interrupted by Ctrl-C during Terraform destroy; resources created by "
+            f"Terraform may remain in {provider}."
+        )
+        print(
+            "Interrupted during Terraform destroy; resources created by Terraform "
+            "may remain."
+        )
+    except Exception as e:
+        failures.append(f"Terraform destroy raised an error: {e}")
+        print(f"Error destroying Terraform: {e}")
+    else:
+        if return_code != 0:
+            failures.append(f"Terraform destroy failed: {destroy_stderr}")
+            print(f"Error destroying Terraform: {destroy_stderr}")
+        else:
+            resources_destroyed = True
+            print(f"Destroyed Terraform successfully {destroy_stdout}")
+
+    _exit_if_failed(failures, resources_destroyed=resources_destroyed)
+
+
+def _run_after_apply(
+    provider,
+    cloud_name,
+    stdout_dict,
+    wait_before_register,
+    register_cloud,
+    functional_verify,
+    bucket_name,
+    empty_bucket,
+    tf,
+):
+    """Run registration and verification after apply, then always clean up.
+
+    Cleanup (cloud deletion, bucket emptying and Terraform destroy) and the
+    failure summary run in a finally block, so a Ctrl-C during a wait or a
+    failure still tries them. A second Ctrl-C during cleanup is recorded and
+    the summary says what may remain.
+    """
+    failures = []
+    registration_attempted = False
+    registration_failed = False
+
+    try:
+        if wait_before_register:
+            print(f"Waiting for {provider} to ready...")
+            for i in track(
+                range(wait_before_register),
+                description=f"Waiting for {provider} to ready...",
+            ):
+                time.sleep(1)
+
+        if stdout_dict is None:
+            failures.append(
+                "Could not find the cloud registration command in the Terraform output"
+            )
+            print(
+                "Error: could not find the cloud registration command in the "
+                "Terraform output; skipping cloud registration, verification, cloud "
+                "deletion and bucket emptying."
+            )
+        else:
+            print(f"Registering {provider.lower()} cloud...")
+            registration_attempted = True
+            registration_failed = True
+            try:
+                register_cloud(cloud_name, stdout_dict)
+                registration_failed = False
+                print("Cloud registered successfully")
+            except Exception as e:
+                failures.append(f"{provider} cloud registration failed: {e}")
+                print(f"Error registering {provider.lower()} cloud: {e}")
+
+            if not registration_failed:
+                try:
+                    # pause for 3 min to wait for Anyscale to be ready
+                    for i in track(
+                        range(60 * 3), description="Waiting for Anyscale to ready..."
+                    ):
+                        time.sleep(1)
+                    _verify_cloud(cloud_name, functional_verify=functional_verify)
+                except Exception as e:
+                    failures.append(f"Cloud verification failed: {e}")
+                    print(f"Error verifying cloud: {e}")
+    except KeyboardInterrupt:
+        failures.append(
+            "Interrupted by Ctrl-C; cleanup and Terraform destroy were still tried"
+        )
+        print(
+            "Interrupted by Ctrl-C; continuing with cleanup and Terraform destroy..."
+        )
+    finally:
+        _cleanup_after_apply(
+            provider,
+            cloud_name,
+            registration_attempted,
+            registration_failed,
+            bucket_name,
+            empty_bucket,
+            tf,
+            failures,
+        )
 
 
 def _exit_if_failed(failures, resources_destroyed):
@@ -390,44 +566,24 @@ def start_aws_test(branch_name: str, local_path: str):
         )
     print(f"Applied anyscale_v2_e2e_public aws result: {stdout}")
 
-    ## Register the cloud.
+    ## Register the cloud, verify it, clean up, and destroy Terraform.
     cloud_name = (
         f"test_terraform_anyscale_v2_e2e_public_aws_{datetime.now().isoformat()}"
     )
     stdout_dict = _parse_registration_command(stdout)
     print(f"Parsed stdout_dict: {stdout_dict}")
-    s3_bucket_id = stdout_dict.get("s3-bucket-id")
-    failures = []
-    print("Registering cloud...")
-    registration_failed = False
-    try:
-        _register_aws_cloud(cloud_name, stdout_dict)
-        print("Cloud registered successfully")
-    except Exception as e:
-        registration_failed = True
-        failures.append(f"Cloud registration failed: {e}")
-        print(f"Error registering cloud: {e}")
-
-    _verify_and_delete_cloud(
-        cloud_name,
+    bucket_name = stdout_dict.get("s3-bucket-id") if stdout_dict is not None else None
+    _run_after_apply(
+        provider="AWS",
+        cloud_name=cloud_name,
+        stdout_dict=stdout_dict,
+        wait_before_register=0,
+        register_cloud=_register_aws_cloud,
         functional_verify="workspace,service",
-        registration_failed=registration_failed,
-        failures=failures,
+        bucket_name=bucket_name,
+        empty_bucket=_empty_s3_bucket,
+        tf=tf,
     )
-
-    ## Emptying the s3 bucket.
-    _empty_s3_bucket(s3_bucket_id, failures)
-
-    ## Destroy the terraform.
-    print("Destroying anyscale_v2_e2e_public aws terraform...")
-    return_code, stdout, stderr = tf.destroy(force=IsNotFlagged, auto_approve=IsFlagged)
-    if return_code != 0:
-        failures.append(f"Terraform destroy failed: {stderr}")
-        print(f"Error destroying anyscale_v2_e2e_public aws terraform: {stderr}")
-    else:
-        print(f"Destroyed anyscale_v2_e2e_public aws terraform successfully {stdout}")
-
-    _exit_if_failed(failures, resources_destroyed=return_code == 0)
 
 
 def start_gcp_test(
@@ -450,7 +606,7 @@ def start_gcp_test(
         # Checkout to a specific branch
         subprocess.check_call(
             ["git", "checkout", branch_name],
-            cwd="terraform-aws-anyscale-cloudfoundation-modules",
+            cwd="terraform-google-anyscale-cloudfoundation-modules",
         )
         working_dir = "terraform-google-anyscale-cloudfoundation-modules/test/anyscale-v2-e2e-public-test"  # noqa: E501  # noqa: E501
 
@@ -472,59 +628,30 @@ def start_gcp_test(
         )
     print(f"Applied anyscale_v2_e2e_public gcp result: {stdout}")
 
-    # pause for 2 min to wait for GCP to be ready
-    for i in track(range(60 * 1), description="Waiting for GCP to ready..."):
-        time.sleep(1)
-
-    ## Register the cloud.
+    ## Register the cloud, verify it, clean up, and destroy Terraform.
     cloud_name = (
         f"test_terraform_anyscale_v2_e2e_public_gcp_{datetime.now().isoformat()}"
     )
     stdout_dict = _parse_registration_command(stdout)
     print(f"Parsed stdout_dict: {stdout_dict}")
-    print("Registering gcp cloud...")
-
-    bucket_name = stdout_dict.get("cloud-storage-bucket-name")
-    failures = []
-    registration_failed = False
-    try:
-        _register_gcp_cloud(cloud_name, stdout_dict)
-        print("Cloud registered successfully")
-    except Exception as e:
-        registration_failed = True
-        failures.append(f"GCP cloud registration failed: {e}")
-        print(f"Error registering gcp cloud: {e}")
-
-    _verify_and_delete_cloud(
-        cloud_name,
-        functional_verify="workspace",
-        registration_failed=registration_failed,
-        failures=failures,
+    bucket_name = (
+        stdout_dict.get("cloud-storage-bucket-name")
+        if stdout_dict is not None
+        else None
     )
-
-    ## Emptying bucket
-    try:
-        print(f"Emptying bucket {bucket_name}...")
-        storage_client = storage.Client()
-        bucket = storage_client.bucket(bucket_name)
-        # get all objects and delete them
-        blobs = bucket.list_blobs()
-        for blob in track(blobs, description=f"Emptying bucket {bucket_name}"):
-            blob.delete()
-    except Exception as e:
-        failures.append(f"Emptying bucket {bucket_name} failed: {e}")
-        print(f"Error emptying bucket {bucket_name}: {e}")
-
-    ## Destroy the terraform.
-    print("Destroying anyscale_v2_e2e_public gcp terraform...")
-    return_code, stdout, stderr = tf.destroy(force=IsNotFlagged, auto_approve=IsFlagged)
-    if return_code != 0:
-        failures.append(f"Terraform destroy failed: {stderr}")
-        print(f"Error destroying anyscale_v2_e2e_public gcp terraform: {stderr}")
-    else:
-        print(f"Destroyed anyscale_v2_e2e_public gcp terraform successfully {stdout}")
-
-    _exit_if_failed(failures, resources_destroyed=return_code == 0)
+    _run_after_apply(
+        provider="GCP",
+        cloud_name=cloud_name,
+        stdout_dict=stdout_dict,
+        wait_before_register=60 * 1,
+        register_cloud=_register_gcp_cloud,
+        functional_verify="workspace",
+        bucket_name=bucket_name,
+        empty_bucket=lambda bucket, failures: _empty_gcp_bucket(
+            bucket, failures, storage
+        ),
+        tf=tf,
+    )
 
 
 if __name__ == "__main__":

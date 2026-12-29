@@ -1,4 +1,3 @@
-anyscale>=0.26.125
+anyscale[gcp]>=0.26.125
 boto3
-google-cloud-storage
 python-terraform
