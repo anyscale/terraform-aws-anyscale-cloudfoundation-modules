@@ -209,7 +209,7 @@
       "Resource": [
         "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/AnyscaleTarget*",
         "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/anyscale*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r*-tg-*"
+        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r???????-?????-tg-*"
       ]
     },
     {
@@ -227,10 +227,8 @@
         "arn:aws:elasticloadbalancing:*:${account_id}:listener/app/anyscale*",
         "arn:aws:elasticloadbalancing:*:${account_id}:listener-rule/app/anyscale*",
         "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/anyscale*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:loadbalancer/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:listener/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:listener-rule/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r*-tg-*"
+        "arn:aws:elasticloadbalancing:*:${account_id}:*/app/r???????-alb-*",
+        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r???????-?????-tg-*"
       ]
     },
 %{ if cloud_id_provided == false ~}
@@ -260,10 +258,8 @@
         "arn:aws:elasticloadbalancing:*:${account_id}:listener/app/anyscale*",
         "arn:aws:elasticloadbalancing:*:${account_id}:listener-rule/app/anyscale*",
         "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/anyscale*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:loadbalancer/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:listener/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:listener-rule/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r*-tg-*"
+        "arn:aws:elasticloadbalancing:*:${account_id}:*/app/r???????-alb-*",
+        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r???????-?????-tg-*"
       ]
     }
 %{ endif ~}
@@ -294,10 +290,8 @@
         "arn:aws:elasticloadbalancing:*:${account_id}:listener/app/anyscale*",
         "arn:aws:elasticloadbalancing:*:${account_id}:listener-rule/app/anyscale*",
         "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/anyscale*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:loadbalancer/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:listener/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:listener-rule/app/r*-alb-*",
-        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r*-tg-*"
+        "arn:aws:elasticloadbalancing:*:${account_id}:*/app/r???????-alb-*",
+        "arn:aws:elasticloadbalancing:*:${account_id}:targetgroup/r???????-?????-tg-*"
       ],
       "Condition": {
         "StringEquals": {
