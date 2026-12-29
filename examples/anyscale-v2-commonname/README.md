@@ -57,11 +57,10 @@ instead.
    terraform plan
    ```
 
-   A new cloud shows the module's resources and one `anyscale_cloud` to add. If the plan warns that a cloud with this
-   name or external ID already exists, stop and read
-   [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli). The
-   warning doesn't block an apply: applying would take over a cloud with the same name, which can turn off its
-   automatic user access, lineage tracking and aggregated logs, or register the same resources a second time.
+   A new stack should show the AWS resources and one `anyscale_cloud` to add. If the plan warns about an existing
+   name or external ID, stop and check which resources the cloud uses. For a separate stack, choose a unique name and
+   external ID. The warning does not block apply. Applying can take over a same-name cloud and disable automatic
+   user access, lineage tracking and aggregated logs, or register the same resources twice under different names.
 
 4. Apply:
 
@@ -95,9 +94,8 @@ plane role to cluster instances that carry that tag. The plan should show nothin
 ## If you already registered this cloud with the CLI
 
 If these AWS resources are already registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can
-import that cloud instead of creating a new one. Start from the Terraform state that already manages these AWS
-resources. If the plan in step 3 wants to create the VPC, roles or bucket, or to add a cloud, stop: that state
-doesn't belong to these resources.
+import that cloud instead of creating a new one. Start from the Terraform state that manages these AWS resources. If
+the plan would create the VPC, roles or bucket, or add a cloud, stop and check the workspace, state and inputs.
 
 1. Add the existing cloud's name and ID to `terraform.tfvars`:
 
@@ -134,14 +132,13 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 
 `terraform destroy` deletes the Anyscale Cloud as well as the AWS resources. This can't be undone.
 
-- Before you start, empty the S3 bucket, including old object versions. Setting `anyscale_s3_force_destroy` only
-  helps if you applied it before this destroy; without it, a non-empty bucket's deletion fails after the cloud is
-  already gone.
+- Before destroying, stop workloads that write to the bucket and back up anything you need. Empty the bucket,
+  including all object versions and delete markers. Otherwise bucket deletion can fail after the cloud is gone. If
+  you rely on `anyscale_s3_force_destroy = true`, apply that setting before destroy.
 - The resources are deleted in a safe order. The control plane role and its policies live until the cloud is gone,
   because the provider uses that role to remove the cloud's load balancers.
-- Removing the load balancers takes several minutes, and the deletion fails if it takes longer than 30 minutes.
-- If clusters are still running, the cloud's deletion fails and the cloud stays in `DELETING`. Once a cloud is
-  `DELETING`, the deletion can't be undone. Terminate the clusters and run `terraform destroy` again.
+- Cloud deletion has a 30-minute default timeout, including load balancer removal. Once the cloud reaches `DELETING`,
+  deletion cannot be undone. If teardown reports running clusters, terminate them and retry `terraform destroy`.
 - Destroy also deletes an imported cloud. To keep the cloud, don't destroy its AWS resources.
 
 <!-- BEGIN_TF_DOCS -->
