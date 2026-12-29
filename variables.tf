@@ -312,12 +312,12 @@ variable "anyscale_vpc_public_subnets" {
 
 variable "anyscale_vpc_availability_zones" {
   description = <<-EOT
-    (Optional) A list of Availability Zone names for the subnets this module creates (not subnets in an existing VPC).
+    (Optional) A list of Availability Zone names for the subnets this module creates, including subnets it creates in an existing VPC. It does not apply to existing subnets passed in by ID.
 
     Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
-    Zone names map to different physical zones in different AWS accounts. Use `anyscale_vpc_availability_zone_ids` instead to select the same physical zones in every account. Set only one of the two lists.
+    Zone names can map to different physical zones in different AWS accounts. Use `anyscale_vpc_availability_zone_ids` instead to select the same physical zones in every account. Set only one of the two lists.
     If both lists are empty, uses the first Availability Zones in the region by name, one for each subnet.
-    To keep the zones the subnets use now, list them in the same order as the CIDR lists. Any other zone or order replaces subnets and can also replace NAT gateways and EFS mount targets.
+    For subnets that already exist, list their current zones in the same order as the CIDR lists. Any other zone or order makes the apply fail, because the new subnet's CIDR is still in use, and it can remove NAT gateways and EFS mount targets first.
 
     ex:
     ```
@@ -326,6 +326,7 @@ variable "anyscale_vpc_availability_zones" {
   EOT
   type        = list(string)
   default     = []
+  nullable    = false
 
   validation {
     condition = (
@@ -345,12 +346,12 @@ variable "anyscale_vpc_availability_zones" {
 
 variable "anyscale_vpc_availability_zone_ids" {
   description = <<-EOT
-    (Optional) A list of Availability Zone IDs for the subnets this module creates (not subnets in an existing VPC).
+    (Optional) A list of Availability Zone IDs for the subnets this module creates, including subnets it creates in an existing VPC. It does not apply to existing subnets passed in by ID.
 
     Entry N is the zone for public subnet N and private subnet N. The list needs one zone for each subnet in the longer of the public and private subnet lists.
-    A zone ID names the same physical zone in every AWS account, unlike a zone name. Use an ID from a zone that needs no opt-in, such as `usw2-az1`; any other ID, such as a Local Zone ID, fails the plan with an `Invalid index` error. Set only one of `anyscale_vpc_availability_zone_ids` and `anyscale_vpc_availability_zones`.
+    A zone ID names the same physical zone in every AWS account, while a zone name can map to a different physical zone in another account. Use an ID from a zone that needs no opt-in, such as `usw2-az1`; any other ID, such as a Local Zone ID, fails the plan with an `Invalid index` error. Set only one of `anyscale_vpc_availability_zone_ids` and `anyscale_vpc_availability_zones`.
     If both lists are empty, uses the first Availability Zones in the region by name, one for each subnet.
-    To keep the zones the subnets use now, list them in the same order as the CIDR lists. Any other zone or order replaces subnets and can also replace NAT gateways and EFS mount targets.
+    For subnets that already exist, list their current zones in the same order as the CIDR lists. Any other zone or order makes the apply fail, because the new subnet's CIDR is still in use, and it can remove NAT gateways and EFS mount targets first.
 
     ex:
     ```
@@ -359,6 +360,7 @@ variable "anyscale_vpc_availability_zone_ids" {
   EOT
   type        = list(string)
   default     = []
+  nullable    = false
 
   validation {
     condition = (
