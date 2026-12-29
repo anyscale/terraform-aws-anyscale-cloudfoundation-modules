@@ -25,7 +25,12 @@ You need:
 
 ## Create the cloud
 
-1. Create a `terraform.tfvars` file:
+These steps create a new cloud and new AWS resources. If you already registered these AWS resources with the Anyscale
+CLI, follow [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli)
+instead.
+
+1. In a checkout of this repository, change to `examples/anyscale-v2-commonname`, and create a `terraform.tfvars`
+   file:
 
    ```hcl
    aws_region                   = "us-east-2"
@@ -34,10 +39,11 @@ You need:
    customer_ingress_cidr_ranges = "203.0.113.10/32"
    ```
 
-   `anyscale_cloud_name` is the cloud's name, and it can't be changed later. `anyscale_external_id` is a string of
-   your choosing: this example puts your Anyscale organization ID and a dash in front of it and locks the control
-   plane role's trust policy to the result. Set `customer_ingress_cidr_ranges` to the addresses that need to reach
-   your clusters. Optionally set `common_prefix` to change the name prefix; its default is meant for testing.
+   `anyscale_cloud_name` is the cloud's name, and it can't be changed later. Choose a name and an
+   `anyscale_external_id` that no other cloud in your organization uses. `anyscale_external_id` is a string of your
+   choosing: this example puts your Anyscale organization ID and a dash in front of it and locks the control plane
+   role's trust policy to the result. Set `customer_ingress_cidr_ranges` to the addresses that need to reach your
+   clusters. Optionally set `common_prefix` to change the name prefix; its default is meant for testing.
 
 2. Download the providers:
 
@@ -53,7 +59,9 @@ You need:
 
    A new cloud shows the module's resources and one `anyscale_cloud` to add. If the plan warns that a cloud with this
    name or external ID already exists, stop and read
-   [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
+   [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli). The
+   warning doesn't block an apply: applying would take over a cloud with the same name, which can turn off its
+   automatic user access, lineage tracking and aggregated logs, or register the same resources a second time.
 
 4. Apply:
 
@@ -87,7 +95,9 @@ plane role to cluster instances that carry that tag. The plan should show nothin
 ## If you already registered this cloud with the CLI
 
 If these AWS resources are already registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can
-import that cloud instead of creating a new one.
+import that cloud instead of creating a new one. Start from the Terraform state that already manages these AWS
+resources. If the plan in step 3 wants to create the VPC, roles or bucket, or to add a cloud, stop: that state
+doesn't belong to these resources.
 
 1. Add the existing cloud's name and ID to `terraform.tfvars`:
 
@@ -98,7 +108,7 @@ import that cloud instead of creating a new one.
 
    Leave `anyscale_external_id` as it is, even if your value already includes your organization ID. A different value
    replaces the cloud. If you no longer have the value, take the cloud's external ID and remove the first
-   `<organization ID>-` from it.
+   `<organization ID>-` from it. Remove `anyscale_org_id` from your inputs, since it now comes from the token.
 
 2. Run:
 
@@ -124,15 +134,15 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 
 `terraform destroy` deletes the Anyscale Cloud as well as the AWS resources. This can't be undone.
 
+- Before you start, empty the S3 bucket, including old object versions. Setting `anyscale_s3_force_destroy` only
+  helps if you applied it before this destroy; without it, a non-empty bucket's deletion fails after the cloud is
+  already gone.
 - The resources are deleted in a safe order. The control plane role and its policies live until the cloud is gone,
   because the provider uses that role to remove the cloud's load balancers.
 - Removing the load balancers takes several minutes, and the deletion fails if it takes longer than 30 minutes.
-- If clusters are still running, the cloud's deletion fails and the cloud stays in `DELETING`. Terminate the clusters
-  and run `terraform destroy` again.
-- If the S3 bucket isn't empty and `anyscale_s3_force_destroy` is false, the bucket's deletion fails after the cloud
-  is already gone.
-- An imported cloud is deleted too. To keep the cloud, run `terraform state rm anyscale_cloud.this` before
-  destroying, but destroying the AWS resources still breaks it.
+- If clusters are still running, the cloud's deletion fails and the cloud stays in `DELETING`. Once a cloud is
+  `DELETING`, the deletion can't be undone. Terminate the clusters and run `terraform destroy` again.
+- Destroy also deletes an imported cloud. To keep the cloud, don't destroy its AWS resources.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
