@@ -134,9 +134,8 @@ resource "aws_memorydb_subnet_group" "anyscale_memorydb" {
   description = var.memorydb_subnet_group_description
   subnet_ids  = var.memorydb_subnet_ids
 
-  lifecycle {
-    create_before_destroy = true
-  }
+  # Don't set create_before_destroy here. Terraform also applies it to the subnets this group uses,
+  # and a replacement subnet can't be created while the old one still has the same CIDR.
 
   tags = merge(local.full_tags, var.memorydb_subnet_group_tags)
 }
