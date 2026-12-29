@@ -96,6 +96,87 @@ jobs:
       - name: Lint every module
         run: tflint --recursive --config="${GITHUB_WORKSPACE}/.tflint.hcl"
 
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Dependabot doesn't update this pin. Change the version and checksum together.
+      - name: Install Trivy
+        env:
+          VERSION: "0.77.0"
+          SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+        run: |
+          archive="trivy_${VERSION}_Linux-64bit.tar.gz"
+          cd "${RUNNER_TEMP}"
+          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${VERSION}/${archive}"
+          echo "${SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "${archive}" trivy
+      # The pre-commit hook's arguments, on the whole repository.
+      # --skip-check-update keeps to the rules built into the pinned version, so a
+      # new upstream rule can't fail an unrelated PR. Trivy then logs an ERROR
+      # about falling back to embedded checks, which is expected.
+      - name: Check for misconfigurations
+        run: |
+          "${RUNNER_TEMP}/trivy" config . --exit-code=1 \
+            --tf-exclude-downloaded-modules --skip-dirs="**/.terraform" --skip-dirs=".crystl" \
+            --skip-check-update --skip-version-check --disable-telemetry
+      # The pre-commit hooks don't do this.
+      - name: Check for secrets
+        if: ${{ !cancelled() }}
+        run: |
+          # Trivy ignores a missing config file without saying so.
+          test -f .github/trivy-secret.yaml
+          "${RUNNER_TEMP}/trivy" filesystem . --scanners secret --exit-code=1 \
+            --secret-config .github/trivy-secret.yaml \
+            --skip-version-check --disable-telemetry
+
+  checkov:
+    name: Checkov
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # Dependabot doesn't update this pin. Change the version and checksum together.
+      - name: Install Checkov
+        env:
+          VERSION: "3.4.18"
+          SHA256: 0339bcfb70a2129dd5b55bc2810a6b9c351237aea39fba1492b5f93fb45dbe72
+        run: |
+          # It has to be the wheel. A build from the source archive has no graph
+          # checks and doesn't say so (bridgecrewio/checkov issue 7724).
+          wheel="checkov-${VERSION}-py3-none-any.whl"
+          cd "${RUNNER_TEMP}"
+          python -m pip download --no-deps --only-binary=:all: "checkov==${VERSION}"
+          echo "${SHA256}  ${wheel}" | sha256sum -c -
+          python -m pip install "./${wheel}"
+      - name: Make sure the graph checks are installed
+        run: |
+          # CKV2_AWS_6 is a graph check. Some other CKV2 checks are listed without them.
+          checkov --list --framework terraform > "${RUNNER_TEMP}/checks.txt"
+          if ! grep -q 'CKV2_AWS_6 ' "${RUNNER_TEMP}/checks.txt"; then
+            echo "::error::This Checkov install has no graph checks"
+            exit 1
+          fi
+      # CKV_AWS_394 (the VPC module's availability zone lookup) is listed in the log
+      # but doesn't fail the job until a separate change fixes it.
+      - name: Run Checkov
+        env:
+          # Otherwise which module instances get checked varies from run to run.
+          PYTHONHASHSEED: "0"
+        run: checkov -d . --quiet --soft-fail-on=CKV_AWS_394
+
   terraform-docs:
     name: Terraform docs
     runs-on: ubuntu-latest
