@@ -1,11 +1,11 @@
 {
   "profiles": {
     "default": {
-      "goal": "Standing purpose, not a task: keep the Anyscale AWS Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, then wait for the maintainer to give you work.",
+      "goal": "Standing purpose, not a task: keep the Anyscale AWS Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, start the standing watch described in .crystl/heroes/crown.json, then wait for the maintainer to give you work.",
       "officers": []
     },
     "full": {
-      "goal": "Standing purpose, not a task: keep the Anyscale AWS Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, then wait for the maintainer to give you work.",
+      "goal": "Standing purpose, not a task: keep the Anyscale AWS Terraform modules safe to upgrade, and open PRs for the maintainer to review. Never merge into main; merging publishes a release. Acknowledge this in one line, start the standing watch described in .crystl/heroes/crown.json, then wait for the maintainer to give you work.",
       "officers": [
         {
           "hero": "aws-architect",

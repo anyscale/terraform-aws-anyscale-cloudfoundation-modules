@@ -6,10 +6,11 @@
 #   .crystl/scripts/court-up.sh --down     # stop the court
 #   .crystl/scripts/court-up.sh --dry-run  # show the plan only; combines with the others
 #
-# Goals and officers come from .crystl/court.json. The hand is
-# .crystl/heroes/hand.json, which overrides Crystl's built-in hand; the crown is
-# the built-in one. Isolated worktrees are never closed, because they may hold
-# unmerged work.
+# Goals and officers come from .crystl/court.json. The crown and the hand are
+# .crystl/heroes/crown.json and hand.json, which override Crystl's built-in ones.
+# Crystl 2.339.0 passes on a hero file's charter but not its instructions, so the
+# crown's charter and the goal, its first message, both tell it to read them.
+# Isolated worktrees are never closed, because they may hold unmerged work.
 set -euo pipefail
 
 usage() {
