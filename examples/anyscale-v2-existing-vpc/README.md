@@ -4,6 +4,11 @@ This **example** will build the resources necessary to run Anyscale in an AWS ac
 VPC. It will not build VPC Endpoints (please see the `anyscale-v2-createendpoints` example for that solution]). It will create
 a security group in the existing VPC.
 
+## To execute
+A general understanding of Terraform and AWS are useful for executing this Terraform. For a high level overview of both,
+please see the [getting started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md).
+Terraform 1.9.0 or later is required.
+
 ## Using with Anyscale CLI
 
 The outputs from this Terraform can be used to build an anyscale cloud with the anyscale CLI. To use:

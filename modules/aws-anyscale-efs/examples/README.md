@@ -58,3 +58,4 @@ This module depends on:
 - `aws-anyscale-vpc` module for VPC resources (optional, can use existing VPC)
 - `aws-anyscale-securitygroups` module for security group configuration (optional)
 - AWS provider with appropriate permissions for EFS resources
+- Terraform >= 1.9.0
