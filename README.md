@@ -97,6 +97,10 @@ The following is the bare-minimum configuration for the module. More detailed ex
 module "aws_anyscale_v2" {
   source = "anyscale/anyscale-cloudfoundation-modules/aws"
 
+  # External ID for the control plane role's trust policy - the module adds anyscale_org_id in front
+  anyscale_org_id      = "org_1234567890abcdef"
+  anyscale_external_id = "1234567890abcdef"
+
   # VPC Related
   anyscale_vpc_cidr_block     = "172.24.0.0/16"
   anyscale_vpc_public_subnets = ["172.24.101.0/24", "172.24.102.0/24", "172.24.103.0/24"]

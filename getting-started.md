@@ -3,8 +3,7 @@
 In this guide you build the AWS resources that an Anyscale Cloud runs on, all sharing a common name prefix, and register
 the cloud with the [Anyscale Terraform provider](https://registry.terraform.io/providers/anyscale/anyscale/latest) in the
 same `terraform apply`, from your laptop. It uses the [anyscale-v2-commonname](examples/anyscale-v2-commonname) example,
-which calls this repository's root module. A second apply, once the cloud has an ID, tags the resources with that ID and
-narrows the control plane role.
+which calls this repository's root module.
 
 The example builds:
 
@@ -22,7 +21,7 @@ the private networking variant.
 
 You need:
 
-1. An AWS account, and a user or role that can create the resources above. PowerUserAccess, or a custom policy with equivalent permissions, is enough. If a service account runs Terraform, give that identity the same permissions.
+1. An AWS account, and a user or role that can create the VPC, S3 and security group resources above, and the IAM roles, policies and instance profiles. The PowerUserAccess managed policy isn't enough on its own: it grants full access to AWS services and resources but excludes IAM, and this example creates IAM resources. If a service account runs Terraform, give that identity the same permissions.
 2. Terraform 1.9.0 or later, or OpenTofu 1.9.0 or later.
    - On a Mac with `brew`: `brew install hashicorp/tap/terraform`
    - Other [Terraform](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli) or [OpenTofu](https://opentofu.org/docs/intro/install/) install options
@@ -107,8 +106,8 @@ run clusters and services from the Anyscale console or CLI.
 
 ## If you already registered this cloud with the CLI
 
-If these AWS resources are already registered as an Anyscale Cloud, for example with the Anyscale CLI, or an earlier apply
-of this configuration created the cloud, Terraform can import that cloud instead of creating a new one.
+If these AWS resources are already registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can
+import that cloud instead of creating a new one.
 
 1. Add the existing cloud's name and ID to `terraform.tfvars`:
 
@@ -125,11 +124,8 @@ of this configuration created the cloud, Terraform can import that cloud instead
 
 4. Run `terraform apply`.
 
-If the cloud was registered without an external ID, use [anyscale-v2-existing-vpc](examples/anyscale-v2-existing-vpc),
-[anyscale-v2-existing-s3](examples/anyscale-v2-existing-s3) or [anyscale-v2-kms](examples/anyscale-v2-kms) instead: this
-example requires one.
-
-To keep registering clouds with the CLI instead, stay on the release of this module that you already use, or follow the
+If the cloud was registered without an external ID, this example can't match it: stop and stay on the module release you
+already use. To keep registering clouds with the CLI, do the same, or follow the
 [anyscale-v2](examples/anyscale-v2) example, which still registers clouds with the CLI.
 
 ## Delete the cloud and its AWS resources
@@ -156,9 +152,3 @@ This deletes the Anyscale Cloud as well as the AWS resources, and it can't be un
 4. **Network size**: the example fixes the VPC to `172.24.0.0/16` with three public subnets. Change the CIDR lists in `main.tf` if they clash with a network you already connect to.
 5. **Optional components**: EFS and MemoryDB are off in this example. If you turn them on in `main.tf`, add the matching `file_storage` and `memorydb_cluster_name` settings to `cloud.tf` too, or Anyscale won't use them; [anyscale-v2-kitchensink](examples/anyscale-v2-kitchensink) shows both.
 6. **Encryption**: the S3 bucket uses AES256 by default. [anyscale-v2-kms](examples/anyscale-v2-kms) shows a customer-managed KMS key for S3 and EFS.
-
-## Conclusion
-
-You built the AWS resources for an Anyscale Cloud and registered the cloud, with Terraform. From here, you can run clusters
-and services, add resources to the cloud in `cloud.tf`, or switch to an example that fits your network, storage or
-compliance needs.
