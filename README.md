@@ -42,7 +42,7 @@ If you choose to disable a module, the responsibility to create and manage that 
 ### Examples
 The [examples folder](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples) has complete configurations to copy. Every example but one registers the Anyscale Cloud too, through the [Anyscale Terraform provider](https://registry.terraform.io/providers/anyscale/anyscale/latest), so one `terraform apply` builds the AWS resources and creates the cloud. The exception is `anyscale-v2`, which prints an `anyscale cloud register` command to run with the Anyscale CLI. The examples that register the cloud need an Anyscale API token; the [getting started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md) lists the order in which the provider looks for one.
 
-If you already registered your AWS resources as an Anyscale Cloud with the CLI, read the [import steps](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md#if-you-already-registered-this-cloud-with-the-cli) before you apply an example: applying before you set the cloud ID can register the resources a second time.
+If you registered these AWS resources with the CLI, follow the import instructions in your original example's README before applying a provider-based update. Without the cloud ID, an apply can take over a same-name cloud or register the same resources twice.
 
 These include:
 - [anyscale-v2](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/tree/main/examples/anyscale-v2) - Build a stack with the fewest possible parameters - register the Cloud with the Anyscale CLI.

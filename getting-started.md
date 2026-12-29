@@ -34,8 +34,9 @@ You need:
 Use an Anyscale identity that can register clouds in your organization. The provider looks for a token in this order: the
 `token` argument, `profile` or `ANYSCALE_PROFILE`, `ANYSCALE_CLI_TOKEN`, a `.anyscale/profile` file in the directory you run
 Terraform in or a parent, the default profile in `~/.anyscale/config.yaml`, then `~/.anyscale/credentials.json` from
-`anyscale login`. The first one found wins, and a profile can select a different organization, so check which one applies
-before you plan. Keep tokens out of Terraform files.
+`anyscale login`. Combining `profile` or `ANYSCALE_PROFILE` with `token` or `ANYSCALE_CLI_TOKEN` causes an error. Local and
+default profiles apply only when `~/.anyscale/config.yaml` defines a profile. Check which organization you'll use before
+planning. Keep tokens out of Terraform files.
 
 ## Create the cloud
 
@@ -99,7 +100,7 @@ The apply shows the plan again. Answer `yes` only if it also creates resources a
 
 ### 4. Finish the setup
 
-Set `anyscale_cloud_id` to the registered cloud's ID and apply again:
+Run the following command and copy its result into `terraform.tfvars` as `anyscale_cloud_id`, replacing the sample ID below.
 
 ```bash
 terraform output -raw anyscale_cloud_id
@@ -109,13 +110,9 @@ terraform output -raw anyscale_cloud_id
 anyscale_cloud_id = "cld_1234567890abcdef"
 ```
 
-```bash
-terraform plan
-terraform apply
-```
-
-This adds cloud ID tags and tag conditions to selected control plane permissions, including EC2 instance management. Expect
-in-place updates. Stop if the plan proposes replacement or deletion.
+Run `terraform plan`. Expect only in-place updates that add cloud ID tags and tag conditions to selected control plane
+permissions, including EC2 instance management. Stop if the plan proposes replacement or deletion. Run `terraform apply`
+and confirm only if its plan still matches.
 
 ## If you already registered this cloud with the CLI
 
@@ -125,7 +122,7 @@ match it. For a separate CLI deployment, use the [anyscale-v2](examples/anyscale
 Use the original state, backend and workspace for these AWS resources. Confirm that the cloud's VPC, bucket and role ARNs
 are this deployment's, and that the Anyscale token belongs to the cloud's organization.
 
-1. Add the existing cloud's name and ID to `terraform.tfvars`:
+1. Remove `anyscale_org_id` from your inputs, including any `-var` arguments. Add the existing cloud's name and ID to `terraform.tfvars`:
 
    ```hcl
    anyscale_cloud_name = "my-existing-cloud"
@@ -136,7 +133,7 @@ are this deployment's, and that the Anyscale token belongs to the cloud's organi
 
 2. Run `terraform init -upgrade`, then `terraform plan`.
 
-3. Read the plan. It should say `1 to import` and `0 to destroy`. If it says the cloud must be replaced, stop and make the configuration match the existing cloud. If the plan changes a setting you want to keep, such as `auto_add_user`, add that setting to `cloud.tf`.
+3. Expect `1 to import` and `0 to destroy`. Stop if Terraform proposes to add a cloud, create the VPC, roles or bucket, or replace or delete anything. Check the state and configuration against the live deployment. If the plan changes a setting you want to keep, such as `auto_add_user`, set it in `cloud.tf` and plan again.
 
 4. Run `terraform apply`.
 
