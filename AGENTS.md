@@ -15,7 +15,7 @@ Terraform modules that build the AWS resources an Anyscale Cloud runs on. Custom
 ## Always follow
 
 - **This repository is public.** Never commit credentials, AWS account IDs, customer names, or real Anyscale cloud or organization IDs. Use placeholders such as `org_1234567890abcdef`. Keep agent and shard names out of code, commits, and PR text; the hero definitions themselves are the exception.
-- **Never run `terraform apply`, `terraform destroy`, or the script in `test/`** unless the maintainer asks for that specific run. They create real, billed AWS resources.
+- **Never run `terraform apply`, `terraform destroy`, or the script in `test/`** unless the maintainer asks for that specific run. They create real, billed AWS resources. The exception is the aws-tester hero, which may apply and destroy for a test its brief describes without asking for each run, only within the account, region, spend and time limits in `.crystl/test-environment.md`, and only on resources the run creates and destroys. The script in `test/` still needs the maintainer.
 - **Merging publishes a release.** The create-release workflow publishes a new version when a PR merges to `main`, unless the PR has the `no-release` label, which leaves it in a draft that the next release includes. The highest version label among the included PRs sets the version bump. Only the maintainer merges; never merge a PR, enable auto-merge, or push to `main`.
 - **Heroes open PRs for the maintainer to review.** The heroes in `.crystl/heroes/` may push feature branches and open PRs without asking; in a court, the hand does this for everyone. Never force-push. Other agents push only when the maintainer asks.
 
