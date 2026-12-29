@@ -35,7 +35,7 @@ resource "aws_subnet" "private" {
 # Route tables
 # ---------------------
 
-# There are as many routing tables as the number of NAT gateways
+# One route table for each private subnet
 # Only create route tables if the existing route tables var is empty
 resource "aws_route_table" "private" {
   count = var.module_enabled && local.private_subnet_count > 0 && local.existing_prv_rt_count == 0 ? local.private_subnet_count : 0
