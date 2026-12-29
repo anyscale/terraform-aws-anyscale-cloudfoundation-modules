@@ -86,6 +86,39 @@ if [[ -n "${CALLER_ID}" ]] && grep -q "^${CALLER_ID} " <<<"${SEATS}"; then
   exit 1
 fi
 
+# Start the hand and give it its role, so that `convene` below finds it seated.
+# Giving the role types a long briefing into the shard. Left to `convene`, that
+# can happen before the agent runs: the shell then gets the briefing, with the
+# agent's launch command stuck to its end, and stops at an open quote. So wait
+# for the agent first.
+start_hand() {
+  local hand try out
+  echo "==> Starting the hand"
+  hand="$(crystl hero summon hand --gem "${GEM}" --standing --json | jq -r '.id // empty')"
+  [[ -n "${hand}" ]] || { echo "Crystl didn't return the hand's shard id" >&2; exit 1; }
+
+  for ((try = 1; ; try++)); do
+    ! crystl shards --gem "${GEM}" --json |
+      jq -e --arg id "${hand}" 'any(.[]; .id == $id and .agentStatus and (.bareShell | not))' >/dev/null || break
+    if [[ "${try}" -eq 60 ]]; then
+      echo "The hand's agent didn't start within 2 minutes. Its screen:" >&2
+      crystl screen --gem "${GEM}" --shard "${hand}" >&2 || true
+      exit 1
+    fi
+    sleep 2
+  done
+
+  # Crystl can still refuse for a moment while the agent finishes starting.
+  for ((try = 1; ; try++)); do
+    ! out="$(crystl anoint --gem "${GEM}" --shard "${hand}" 2>&1)" || break
+    if [[ "${try}" -eq 20 ]]; then
+      echo "Crystl wouldn't give the hand its role: ${out}" >&2
+      exit 1
+    fi
+    sleep 3
+  done
+}
+
 if [[ "${DRY_RUN}" -eq 1 ]]; then
   echo "==> Court shards that would be closed:"
   if [[ -n "${SEATS}" ]]; then cut -d' ' -f2- <<<"${SEATS}"; else echo "none"; fi
@@ -120,6 +153,7 @@ if [[ -n "${SEATS}" ]]; then
 fi
 
 if [[ "${DOWN}" -eq 0 ]]; then
+  start_hand
   echo "==> Convening the court"
   crystl court convene --gem "${GEM}" --profile "${PROFILE}"
 fi
