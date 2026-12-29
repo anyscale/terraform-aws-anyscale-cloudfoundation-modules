@@ -6,6 +6,7 @@
 #       - Custom tags for the S3 bucket
 #     - VPC Security Groups
 #     - EFS
+#   Then registers it as an Anyscale Cloud in cloud.tf
 # ---------------------------------------------------------------------------------------------------------------------
 locals {
   full_tags = merge(tomap({
@@ -20,8 +21,10 @@ module "aws_anyscale_v2_existing_vpc" {
   source = "../../" #this should be changed if executing this example outside of this repository
   tags   = local.full_tags
 
-  anyscale_deploy_env = var.anyscale_deploy_env
-  anyscale_cloud_id   = var.anyscale_cloud_id
+  anyscale_deploy_env  = var.anyscale_deploy_env
+  anyscale_cloud_id    = var.anyscale_cloud_id
+  anyscale_org_id      = data.anyscale_organization.current.id
+  anyscale_external_id = var.anyscale_external_id
 
   # VPC Related
   existing_vpc_id         = var.existing_vpc_id

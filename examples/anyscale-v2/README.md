@@ -1,9 +1,20 @@
-# Anyscale Networking Stack v2 - Minimal Parameters
+# Anyscale v2 Stack - Minimal Parameters
 
-This **example** will build the resources necessary to run Anyscale in an AWS account. The goal of this example
-is to use the fewest possible parameters/variables to create the resources. This example should be considered
-a minimal viable example and shouldn't be used for production Anyscale workloads (please look at any of the other
-`anyscale-v2` examples).
+This **example** builds the fewest AWS resources needed to run Anyscale, with the fewest parameters, and leaves the
+Anyscale Cloud registration to the Anyscale CLI. This example should be considered a minimal viable example and
+shouldn't be used for production Anyscale workloads (please look at any of the other `anyscale-v2` examples).
+
+## Why this example uses the CLI
+
+Every other `anyscale-v2-*` example registers the cloud with the Anyscale provider in the same apply, and a second
+apply finishes the setup. This example stays on the Anyscale CLI:
+
+- It is the smallest example, so the CLI steps are easy to follow.
+- It sets no external ID, and Anyscale recommends one for every cloud. The released provider handles a cloud without
+  an external ID least well.
+
+If you want one apply that creates the AWS resources and registers the cloud, use
+[anyscale-v2-commonname](../anyscale-v2-commonname/README.md) instead.
 
 ## To execute
 A general understanding of Terraform and AWS are useful for executing this Terraform. For a high level overview of both,
