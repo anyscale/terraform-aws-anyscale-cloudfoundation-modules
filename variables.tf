@@ -1002,12 +1002,11 @@ variable "create_cluster_node_byod_secrets_policy" {
   description = <<-EOT
     (Optional) Determines whether to create the Secrets Manager IAM policy for the cluster node role.
 
-    Set this to `true` if Terraform cannot determine at plan time whether the policy JSON is null or the list of secret ARNs is empty.
-    This avoids an `Invalid count argument` error.
+    Set this to `true` to avoid an `Invalid count argument` error when the policy JSON or the number of secret ARNs is unknown at plan time.
 
-    - `null`: create the policy if `anyscale_cluster_node_byod_secret_arns` or `anyscale_cluster_node_byod_custom_secrets_policy` is set.
-    - `true`: create the policy. One of those two variables is then required.
-    - `false`: don't create the policy, even if one of them is set.
+    - `null` creates the policy if `anyscale_cluster_node_byod_secret_arns` is nonempty or `anyscale_cluster_node_byod_custom_secrets_policy` is non-null.
+    - `true` creates the policy and requires at least one secret ARN or nonempty policy JSON.
+    - `false` skips creation. Applying this setting destroys any policy and attachment the module manages for these secrets.
 
     The value must be known at plan time. Default is `null`.
 
@@ -1021,10 +1020,10 @@ variable "create_cluster_node_byod_secrets_policy" {
 
   validation {
     condition = var.create_cluster_node_byod_secrets_policy == true ? (
-      length(var.anyscale_cluster_node_byod_secret_arns) > 0 ||
+      try(length(var.anyscale_cluster_node_byod_secret_arns), 0) > 0 ||
       (var.anyscale_cluster_node_byod_custom_secrets_policy != null && var.anyscale_cluster_node_byod_custom_secrets_policy != "")
     ) : true
-    error_message = "anyscale_cluster_node_byod_secret_arns or anyscale_cluster_node_byod_custom_secrets_policy must be set when create_cluster_node_byod_secrets_policy is true."
+    error_message = "When create_cluster_node_byod_secrets_policy is true, provide at least one ARN in anyscale_cluster_node_byod_secret_arns or nonempty JSON in anyscale_cluster_node_byod_custom_secrets_policy."
   }
 }
 
@@ -1112,22 +1111,12 @@ variable "anyscale_cluster_node_byod_secret_kms_arn" {
 variable "anyscale_cluster_node_byod_custom_secrets_policy" {
   description = <<-EOT
   (Optional) A custom IAM policy to attach to the cluster node role with access to the Secrets Manager secrets.
-  If provided, this will be used instead of generating a policy automatically, unless you set `create_cluster_node_byod_secrets_policy` to `false`.
+  When the module creates the policy, it uses nonempty JSON in preference to the secret ARNs. Null or empty JSON selects the generated policy.
 
   ex:
   ```
-  anyscale_cluster_node_byod_custom_secrets_policy = {
-      "Version": "2012-10-17",
-      "Statement": [
-        "Sid": "SecretsManagerGetSecretValue",
-        "Effect": "Allow",
-        "Action": [
-        "secretsmanager:GetSecretValue"
-      ],
-      "Resource": [
-        "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret-1",
-      ]
-    }
+  anyscale_cluster_node_byod_custom_secrets_policy = data.aws_iam_policy_document.secrets.json
+  ```
   EOT
   type        = string
   default     = null
