@@ -25,7 +25,7 @@ You need:
    - On a Mac with `brew`: `brew install hashicorp/tap/terraform`
    - Other [Terraform](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli) or [OpenTofu](https://opentofu.org/docs/intro/install/) install options
 3. The AWS CLI, signed in with your organization's credentials: `brew install awscli`, or the [other install options](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). For IAM Identity Center, run `aws configure sso` once, then `export AWS_PROFILE=your-profile` and `aws sso login`. Run `aws sts get-caller-identity` and check the account and role.
-4. The Anyscale CLI, signed in to your Anyscale organization:
+4. The Anyscale CLI, signed in to your Anyscale organization. The provider uses this sign-in; Terraform registers the cloud, so don't run `anyscale cloud register`:
    - `pip install anyscale --upgrade`
    - `anyscale login`
 5. Git, to clone this repository.
@@ -87,10 +87,12 @@ terraform init
 terraform plan
 ```
 
-Expect only creates. Stop if the plan or apply warns that a cloud has this name or external ID. The warning allows you to
-continue, but a matching name can take over a live cloud and turn off automatic user access, lineage tracking and
-aggregated logs, and a different name can register the same resources twice. Check which AWS resources that cloud uses. For
-an unrelated cloud, choose a fresh name and external ID and plan again.
+Expect only creates. Before you apply, check in the Anyscale console, with an account that can see all clouds, that no
+cloud has this name or uses these AWS resources. **The plan won't tell you**: it shows a create either way. If one exists
+on these resources, set `anyscale_cloud_id` first and follow
+[the import steps](#if-you-already-registered-this-cloud-with-the-cli). Otherwise the apply can take over the cloud and
+change its settings, such as turning off automatic user access, lineage tracking and aggregated logs, or register the same
+resources as a second cloud. If an unrelated cloud has the name, choose a fresh name and external ID and plan again.
 
 ```bash
 terraform apply
@@ -99,9 +101,6 @@ terraform apply
 The apply shows the plan again. Answer `yes` only if it also creates resources and nothing else.
 
 ### 4. Finish the setup
-
-Until you set the cloud's ID, every plan warns that a cloud with this name or external ID already exists. That is
-expected at this point: the warning is about the cloud you just created, and it stops once the ID is set.
 
 Run the following command and copy its result into `terraform.tfvars` as `anyscale_cloud_id`, replacing the sample ID below.
 
