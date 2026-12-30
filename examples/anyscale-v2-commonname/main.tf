@@ -1,13 +1,18 @@
 # ---------------------------------------------------------------------------------------------------------------------
-# Create core Anyscale v2 Stack resources with minimal parameters but a common name
+# Create core Anyscale v2 Stack resources with minimal parameters but a common name,
+# and register them as an Anyscale Cloud
 #   Should be executed in us-east-2
 #   Creates a v2 stack including
 #     - IAM Roles
 #     - S3 Bucket
 #     - VPC with publicly routed subnets (no private subnets)
 #     - VPC Security Groups
+#     - The Anyscale Cloud that uses them (see cloud.tf)
 
 #     - EFS is not enabled
+
+#   After the first apply, set anyscale_cloud_id to the anyscale_cloud_id output and apply
+#   again: it tags the resources with the cloud ID and narrows the control plane role.
 # ---------------------------------------------------------------------------------------------------------------------
 locals {
   full_tags = merge(tomap({
@@ -24,7 +29,7 @@ module "aws_anyscale_v2_common_name" {
 
   anyscale_deploy_env  = var.anyscale_deploy_env
   anyscale_cloud_id    = var.anyscale_cloud_id
-  anyscale_org_id      = var.anyscale_org_id
+  anyscale_org_id      = data.anyscale_organization.current.id
   anyscale_external_id = var.anyscale_external_id
 
   create_cluster_node_cloudwatch_policy = true
