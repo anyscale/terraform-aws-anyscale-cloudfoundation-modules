@@ -30,10 +30,10 @@ You need:
 
 ## Create the cloud
 
-**Before the first apply, make sure that no cloud with this name, or on these AWS resources, already exists.** If one
-does, set `anyscale_cloud_id` first and follow [the import steps](#if-you-already-registered-this-cloud-with-the-cli).
-Otherwise the apply can take the cloud over and change its settings, or register the same resources as a second cloud.
-**The plan won't tell you:** it shows a create in both cases.
+**Before the first apply, check for an existing cloud.** If it uses these AWS resources, set `anyscale_cloud_id` first
+and follow [the import steps](#if-you-already-registered-this-cloud-with-the-cli). If only the name matches, choose
+another name. Otherwise the apply can take over a same-name cloud and change its settings, or register the same
+resources twice. **The plan shows a create in both cases.**
 
 1. In a checkout of this repository, change to `examples/anyscale-v2-privatesubnets` and create a `terraform.tfvars`
    file:
@@ -82,8 +82,7 @@ adds tag conditions to selected control plane permissions.
 
 ## If you already registered this cloud with the CLI
 
-Terraform can import the cloud instead of creating a new one. Start from the Terraform state that already manages
-these AWS resources.
+Start from the Terraform state that already manages these AWS resources.
 
 1. Add the cloud's name and ID to `terraform.tfvars`:
 
@@ -95,7 +94,7 @@ these AWS resources.
    - Leave `anyscale_external_id` exactly as it is, even if it already includes your organization ID. A different
      value replaces the cloud. If you no longer have it, take the cloud's external ID and remove the first
      `<organization ID>-`.
-   - If the cloud was registered without an external ID, leave `anyscale_external_id` unset.
+   - If the cloud was registered without an external ID, set `anyscale_external_id = null` in `terraform.tfvars`.
    - If your inputs still set `anyscale_org_id`, remove it. That value now comes from the token.
 
 2. Review the plan:

@@ -20,10 +20,10 @@ You need:
 
 ## Create the cloud
 
-**Before the first apply, make sure that no cloud with this name, or on these AWS resources, already exists.** If one
-does, set `anyscale_cloud_id` first and follow [the import steps](#if-you-already-registered-this-cloud-with-the-cli).
-Otherwise the apply can take the cloud over and change its settings, or register the same resources as a second cloud.
-**The plan won't tell you:** it shows a create in both cases.
+**Before the first apply, check for an existing cloud.** If it uses these AWS resources, set `anyscale_cloud_id` first
+and follow [the import steps](#if-you-already-registered-this-cloud-with-the-cli). If only the name matches, choose
+another name. Otherwise the apply can take over a same-name cloud and change its settings, or register the same
+resources twice. **The plan shows a create in both cases.**
 
 1. In a checkout of this repository, change to `examples/anyscale-v2-kms` and create a `terraform.tfvars` file:
 
@@ -71,8 +71,7 @@ adds tag conditions to selected control plane permissions.
 
 ## If you already registered this cloud with the CLI
 
-Terraform can import the cloud instead of creating a new one. Start from the Terraform state that already manages
-these AWS resources.
+Start from the Terraform state that already manages these AWS resources.
 
 1. Add the cloud's name and ID to `terraform.tfvars`:
 

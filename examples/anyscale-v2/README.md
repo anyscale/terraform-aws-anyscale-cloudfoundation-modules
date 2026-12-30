@@ -14,26 +14,12 @@ guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-module
 
 ## Register the cloud with the Anyscale CLI
 
-After you apply this example:
-
-1. Install the latest Anyscale CLI: `pip install anyscale --upgrade`.
-2. Copy the command from the `anyscale_register_command` output, replace `<CUSTOMER_DEFINED_NAME>` with a name for
-   your cloud, and run it. Then verify the cloud:
-
-   ```sh
-   anyscale cloud register --provider aws \
-     --name <CUSTOMER_DEFINED_NAME> \
-     --region <VPC_REGION> \
-     --vpc-id <VPC ID FROM Outputs> \
-     --subnet-ids <SUBNET_ID1>,<SUBNET_ID2>,<SUBNET_ID3>,<SUBNET_ID4> \
-     --efs-id <FILE_SYSTEM_ID> \
-     --anyscale-iam-role-id <ANYSCALE_IAM_ROLE_ARN> \
-     --instance-iam-role-id <INSTANCE_IAM_ROLE_ARN> \
-     --security-group-ids <SECURITY_GROUP_ID> \
-     --s3-bucket-id <S3_BUCKET_NAME>
-
-   anyscale cloud verify --name <CUSTOMER_DEFINED_NAME>
-   ```
+1. Configure AWS credentials. In `examples/anyscale-v2`, set `aws_region` and `customer_ingress_cidr_ranges` in
+   `terraform.tfvars`.
+2. Run `terraform init`, then `terraform apply`. Review the plan before confirming.
+3. Run `terraform output -raw anyscale_register_command`. Replace `<CUSTOMER_DEFINED_NAME>` in the output with a
+   unique cloud name and run the resulting command once.
+4. Run `anyscale cloud verify --name <CUSTOMER_DEFINED_NAME>` with the same name.
 
 To delete the cloud, run `anyscale cloud delete --name <CUSTOMER_DEFINED_NAME>`.
 

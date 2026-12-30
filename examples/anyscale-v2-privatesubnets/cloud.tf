@@ -5,9 +5,9 @@
 # The organization that the Anyscale API token belongs to.
 data "anyscale_organization" "current" {}
 
-# If a cloud with this name, or on these AWS resources, already exists, set anyscale_cloud_id
-# before the first apply. Otherwise the apply takes over a cloud with the same name, or registers
-# these resources as a second cloud. The plan shows a create in both cases.
+# If these AWS resources are already registered, set anyscale_cloud_id before the first apply.
+# If only the name matches, choose another name. Otherwise apply can take over a same-name
+# cloud or register these resources twice. The plan shows a create in both cases.
 resource "anyscale_cloud" "this" {
   name           = var.anyscale_cloud_name
   cloud_provider = "AWS"
