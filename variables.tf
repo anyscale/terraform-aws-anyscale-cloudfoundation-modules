@@ -665,6 +665,33 @@ variable "anyscale_servicesv2_create_elb_service_linked_role" {
 }
 
 # Anyscale Access Role Custom Policy
+variable "create_anyscale_access_custom_policy" {
+  description = <<-EOT
+    (Optional) Determines whether to create the custom IAM policy for the Anyscale access role.
+
+    Set this to `true` if Terraform cannot determine at plan time whether the policy JSON is null.
+    This avoids an `Invalid count argument` error.
+
+    - `null`: create the policy if `anyscale_accessrole_custom_policy` is set.
+    - `true`: create the policy. `anyscale_accessrole_custom_policy` is then required.
+    - `false`: don't create the policy, even if `anyscale_accessrole_custom_policy` is set.
+
+    The value must be known at plan time. Default is `null`.
+
+    ex:
+    ```
+    create_anyscale_access_custom_policy = true
+    ```
+  EOT
+  type        = bool
+  default     = null
+
+  validation {
+    condition     = var.create_anyscale_access_custom_policy == true ? var.anyscale_accessrole_custom_policy != null : true
+    error_message = "anyscale_accessrole_custom_policy must be set when create_anyscale_access_custom_policy is true."
+  }
+}
+
 variable "anyscale_accessrole_custom_policy_name" {
   description = <<-EOT
     (Optional) Name for an Anyscale custom IAM policy.
@@ -714,7 +741,8 @@ variable "anyscale_accessrole_custom_policy" {
   description = <<-EOT
     (Optional) Anyscale custom IAM policy.
 
-    This policy will be applied in addition to the default policies added to the Anyscale Access IAM Role.
+    The module attaches this policy alongside the default Anyscale access role policies unless you set
+    `create_anyscale_access_custom_policy` to `false`.
 
     Note: Any customizations to the IAM Role need to be carefully tested and Anyscale is not
     responsible for any problems that may occur due to misconfiguring the policy and/or Anyscale Access Role.
@@ -787,6 +815,33 @@ variable "anyscale_cluster_node_role_description" {
   default     = "Anyscale cluster node role"
 }
 
+variable "create_cluster_node_custom_policy" {
+  description = <<-EOT
+    (Optional) Determines whether to create the custom IAM policy for the cluster node role.
+
+    Set this to `true` if Terraform cannot determine at plan time whether the policy JSON is null.
+    This avoids an `Invalid count argument` error.
+
+    - `null`: create the policy if `anyscale_cluster_node_custom_policy` is set.
+    - `true`: create the policy. `anyscale_cluster_node_custom_policy` is then required.
+    - `false`: don't create the policy, even if `anyscale_cluster_node_custom_policy` is set.
+
+    The value must be known at plan time. Default is `null`.
+
+    ex:
+    ```
+    create_cluster_node_custom_policy = true
+    ```
+  EOT
+  type        = bool
+  default     = null
+
+  validation {
+    condition     = var.create_cluster_node_custom_policy == true ? var.anyscale_cluster_node_custom_policy != null : true
+    error_message = "anyscale_cluster_node_custom_policy must be set when create_cluster_node_custom_policy is true."
+  }
+}
+
 variable "anyscale_cluster_node_custom_policy_name" {
   description = <<-EOT
     (Optional) Name for the Anyscale cluster node custom IAM policy.
@@ -837,7 +892,8 @@ variable "anyscale_cluster_node_custom_policy" {
   description = <<-EOT
     (Optional) Anyscale cluster node custom IAM policy.
 
-    This policy will be applied in addition to the default policies added to the Cluster Node Role.
+    The module attaches this policy alongside the default cluster node role policies unless you set
+    `create_cluster_node_custom_policy` to `false`.
 
     Note: Any customizations to the IAM Role need to be carefully tested and Anyscale is not
     responsible for any problems that may occur due to misconfiguring the policy and/or Cluster Role.

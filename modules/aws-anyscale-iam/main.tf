@@ -26,7 +26,7 @@ locals {
   anyscale_iam_s3_policy_name_cld_id = var.anyscale_cloud_id != null && var.anyscale_iam_s3_policy_name_prefix == null && var.anyscale_iam_s3_policy_name == null ? "anyscale-${var.anyscale_cloud_id}-s3-" : null
   anyscale_iam_s3_policy_name_prefix = var.anyscale_iam_s3_policy_name != null ? null : local.anyscale_iam_s3_policy_name_cld_id == null ? var.anyscale_iam_s3_policy_name_prefix : local.anyscale_iam_s3_policy_name_cld_id != null ? local.anyscale_iam_s3_policy_name_cld_id : "anyscale-s3-"
 
-  create_custom_policy          = var.anyscale_custom_policy != null ? true : false
+  create_custom_policy          = var.create_anyscale_access_custom_policy != null ? var.create_anyscale_access_custom_policy : var.anyscale_custom_policy != null
   anyscale_custom_policy_name   = try(var.anyscale_custom_policy_name, null)
   anyscale_custom_policy_prefix = local.anyscale_custom_policy_name != null ? null : var.anyscale_custom_policy_name_prefix != null ? var.anyscale_custom_policy_name_prefix : "anyscale-"
 
@@ -133,7 +133,7 @@ resource "aws_iam_role_policy_attachment" "managed_policy_attachment" {
 #  & Instance Profile
 # ---------------------------
 locals {
-  create_cluster_node_custom_policy = var.anyscale_cluster_node_custom_policy != null ? true : false
+  create_cluster_node_custom_policy = var.create_cluster_node_custom_policy != null ? var.create_cluster_node_custom_policy : var.anyscale_cluster_node_custom_policy != null
 
   anyscale_cluster_node_role_name        = try(var.anyscale_cluster_node_role_name, null)
   anyscale_cluster_node_role_name_prefix = local.anyscale_cluster_node_role_name != null ? null : var.anyscale_cluster_node_role_name_prefix != null ? var.anyscale_cluster_node_role_name_prefix : "anyscale-cluster-node-"

@@ -107,10 +107,11 @@ module "aws_anyscale_iam" {
 
   anyscale_trusted_role_arns = var.anyscale_access_role_trusted_role_arns
 
-  anyscale_custom_policy_name        = local.iam_accessrole_custom_policy_name
-  anyscale_custom_policy_name_prefix = local.access_role_custom_policy_prefix
-  anyscale_custom_policy_description = var.anyscale_accessrole_custom_policy_description
-  anyscale_custom_policy             = var.anyscale_accessrole_custom_policy
+  create_anyscale_access_custom_policy = var.create_anyscale_access_custom_policy
+  anyscale_custom_policy_name          = local.iam_accessrole_custom_policy_name
+  anyscale_custom_policy_name_prefix   = local.access_role_custom_policy_prefix
+  anyscale_custom_policy_description   = var.anyscale_accessrole_custom_policy_description
+  anyscale_custom_policy               = var.anyscale_accessrole_custom_policy
 
   anyscale_cluster_node_role_name        = local.iam_cluster_node_role_name
   anyscale_cluster_node_role_name_prefix = local.iam_cluster_node_role_name_prefix
@@ -123,6 +124,7 @@ module "aws_anyscale_iam" {
   anyscale_cluster_node_cloudwatch_policy_prefix      = local.cluster_node_cloudwatch_policy_prfx
   anyscale_cluster_node_cloudwatch_policy_description = var.anyscale_cluster_node_cloudwatch_policy_description
 
+  create_cluster_node_custom_policy               = var.create_cluster_node_custom_policy
   anyscale_cluster_node_custom_policy_name        = local.iam_cluster_node_custom_policy_name
   anyscale_cluster_node_custom_policy_prefix      = local.cluster_node_custom_policy_prefix
   anyscale_cluster_node_custom_policy_description = var.anyscale_cluster_node_custom_policy_description
