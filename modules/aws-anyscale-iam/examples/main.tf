@@ -108,7 +108,7 @@ module "kitchen_sink" {
   ]
 
   anyscale_cluster_node_byod_secret_arns = [
-    "arn:aws:secretsmanager:us-west-2:367974485317:secret:brent/example-G3lNwD"
+    "arn:aws:secretsmanager:us-west-2:123456789012:secret:my-secret-1"
   ]
 
   tags = local.full_tags
