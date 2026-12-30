@@ -51,6 +51,8 @@ data="$COURT_TEST_DATA"
 echo "$$" >> "$data/pids"
 case "$1 $2" in
   "api graphql") cat "$data/github.json" ;;
+  "api repos/"*) echo '[{"workflow_runs": []}]' ;;
+  "workflow list") echo '[]' ;;
   "run list")
     shift 2
     while [ $# -gt 0 ]; do
@@ -70,6 +72,7 @@ case "$1 $2" in
     sleep 5
     echo done > "$data/gh-done"
     cat "$data/github.json" ;;
+  "api repos/"*) echo '[{"workflow_runs": []}]' ;;
   "run list") echo '[]' ;;
   *) exit 2 ;;
 esac
@@ -110,7 +113,7 @@ def page(prs=(), tags=("v0.1.0",), conflicts=()):
                       "contexts": {"pageInfo": {"hasNextPage": False},
                                    "nodes": [check("lint")]}}}}]}}
              for number, title in prs]
-    return {"data": {"repository": {
+    return {"data": {"viewer": {"login": "maintainer-1"}, "repository": {
         "defaultBranchRef": {"name": "main", "target": {
             "oid": "main-head", "statusCheckRollup": {
                 "contexts": {"pageInfo": {"hasNextPage": False},

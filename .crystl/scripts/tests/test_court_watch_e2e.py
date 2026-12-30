@@ -4,6 +4,7 @@ The real script runs as a child process against stand-in `crystl` and `gh`
 commands: no network, no Crystl, no GitHub.
 """
 import json
+import os
 import signal
 import unittest
 
@@ -80,10 +81,40 @@ class StartTests(CourtTest):
         court = self.court_at([shard()])
         watcher = court.start()
         watcher.until("no hand found")
+        self.assertNotIn("/", watcher.lines[-1])       # no path of one repository
         self.assertEqual(watcher.stop(), 1)
         done = court.run_once()
         self.assertEqual(done.returncode, 1)
         self.assertIn("no hand found", done.stdout)
+
+    def test_a_missing_settings_file_is_said_once(self):
+        court = self.court_at()
+        os.remove(court.config)
+        watcher = court.start()
+        watcher.until("GitHub: 0 open PRs")
+        line = "no court-watch.json: watching no workflows and no notes"
+        self.assertEqual(watcher.lines.count(line), 1)
+        watcher.stop()
+        self.assertEqual(court.run_once().stdout.splitlines().count(line), 1)
+
+    def test_a_missing_notes_marker_warns_once_and_recovers(self):
+        court = self.court_at(config={"notes": {"file": "N.md", "start": "## A",
+                                                "end": "## B"}})
+        court.write("repo/N.md", "## A\n- a\n")
+        watcher = court.start()
+        watcher.until("WARN: can't find the end marker")
+        court.write("repo/N.md", "## A\n- a\n## B\n")
+        watcher.until("notes: reading again", timeout=20)
+        self.assertEqual(len([line for line in watcher.lines if "marker" in line]), 1)
+        watcher.stop()
+
+    def test_a_version_3_state_is_upgraded_without_a_word(self):
+        court = self.court_at()
+        court.write("state.json", json.dumps({"version": 3, "sources": {}}))
+        watcher = court.start()
+        watcher.until("GitHub: 0 open PRs")
+        self.assertNotIn("WARN", "\n".join(watcher.lines))
+        watcher.stop()
 
     def test_a_missing_gem_exits_with_the_reason(self):
         court = self.court_at()
