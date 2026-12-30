@@ -100,6 +100,9 @@ The apply shows the plan again. Answer `yes` only if it also creates resources a
 
 ### 4. Finish the setup
 
+Until you set the cloud's ID, every plan warns that a cloud with this name or external ID already exists. That is
+expected at this point: the warning is about the cloud you just created, and it stops once the ID is set.
+
 Run the following command and copy its result into `terraform.tfvars` as `anyscale_cloud_id`, replacing the sample ID below.
 
 ```bash
@@ -150,3 +153,7 @@ terraform destroy
 Terraform keeps the IAM roles and policies while Anyscale removes the service load balancers. Cloud deletion has 30 minutes
 by default. Once the cloud enters `DELETING`, you can't undo it. If running clusters block the deletion, terminate them and
 run destroy again.
+
+After the cloud is deleted, remove `anyscale_cloud_id` from `terraform.tfvars` before you plan or apply this configuration
+again. Otherwise Terraform fails with `Cannot import non-existent remote object`. `terraform destroy` still works with the
+ID set.
