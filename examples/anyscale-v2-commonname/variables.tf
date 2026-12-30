@@ -5,6 +5,7 @@
 
 # AWS_ACCESS_KEY_ID
 # AWS_SECRET_ACCESS_KEY
+# ANYSCALE_CLI_TOKEN (not needed after `anyscale login`)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # REQUIRED VARIABLES
@@ -37,12 +38,28 @@ variable "customer_ingress_cidr_ranges" {
   type        = string
 }
 
+variable "anyscale_cloud_name" {
+  description = <<-EOF
+    (Required) The name of the Anyscale Cloud to register. It can't be changed later.
+
+    If you already registered these resources with the Anyscale CLI, use that cloud's name and also set
+    `anyscale_cloud_id`. Otherwise Terraform takes over the cloud, or registers a second one if the name is different.
+
+    ex:
+    ```
+    anyscale_cloud_name = "my-anyscale-cloud"
+    ```
+  EOF
+  type        = string
+}
+
 variable "anyscale_external_id" {
   description = <<-EOF
     (Required) A string that will be used for the IAM trust policy.
     The trust policy for the control plane IAM role will be locked down to the provided external ID.
 
-    If provided, you must also set `anyscale_org_id` which will be prepended to the external ID.
+    Your Anyscale organization ID is added to the front, so don't include it here.
+    Changing this after the cloud exists replaces the cloud.
 
     ex:
     ```
@@ -50,29 +67,9 @@ variable "anyscale_external_id" {
     ```
   EOF
   type        = string
-}
-
-variable "anyscale_org_id" {
-  description = <<-EOT
-    (Optional) Anyscale Organization ID.
-
-    This is used to lock down the cross account access role by Organization ID. Because the Organization ID is unique to each
-    customer, this ensures that only the customer can access their own resources.
-
-    ex:
-    ```
-    anyscale_org_id = "org_abcdefghijklmn1234567890"
-    ```
-  EOT
-  type        = string
   validation {
-    condition = (
-      var.anyscale_org_id == null ? true : (
-        length(var.anyscale_org_id) > 4 &&
-        substr(var.anyscale_org_id, 0, 4) == "org_"
-      )
-    )
-    error_message = "The anyscale_org_id value must start with \"org_\"."
+    condition     = try(length(var.anyscale_external_id) > 0, false) || var.anyscale_cloud_id != null
+    error_message = "anyscale_external_id must be a non-empty string unless anyscale_cloud_id is set."
   }
 }
 
@@ -100,10 +97,13 @@ variable "anyscale_deploy_env" {
 
 variable "anyscale_cloud_id" {
   description = <<-EOF
-    (Optional) Anyscale Cloud ID.
-    This is used to lock down the cross account access role by Cloud ID. Because the Cloud ID is unique to each
-    customer, this ensures that only the customer can access their own resources. The Cloud ID is not known until the
-    Cloud is created, so this is an optional variable.
+    (Optional) The ID of the Anyscale Cloud, once it exists.
+
+    Set this in two cases:
+      - After the first apply, to the `anyscale_cloud_id` output. Applying again tags the resources with the cloud ID and
+        limits the control plane role to instances that carry that tag.
+      - Before the first apply, if the cloud is already registered. Terraform then imports the cloud instead of creating one.
+
     ex:
     ```
     anyscale_cloud_id = "cld_abcdefghijklmnop1234567890"
@@ -121,8 +121,6 @@ variable "anyscale_cloud_id" {
     error_message = "The anyscale_cloud_id value must start with \"cld_\"."
   }
 }
-
-
 
 variable "tags" {
   description = <<-EOF
@@ -142,7 +140,6 @@ variable "tags" {
     "environment" : "test"
   }
 }
-
 
 variable "common_prefix" {
   description = <<-EOT
