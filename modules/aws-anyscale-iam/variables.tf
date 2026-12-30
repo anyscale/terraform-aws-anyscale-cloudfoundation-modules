@@ -23,8 +23,10 @@ variable "anyscale_cloud_id" {
   }
 }
 
+# Only the validation below reads this input. Removing it would break configurations that set it.
+# tflint-ignore: terraform_unused_declarations
 variable "anyscale_org_id" {
-  description = "Anyscale Organization ID"
+  description = "(Optional) Anyscale Organization ID. This module still validates the ID for compatibility with existing configurations. The ID does not affect the resources or policies this module creates."
   type        = string
   default     = null
   validation {

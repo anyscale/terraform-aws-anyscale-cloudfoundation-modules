@@ -14,19 +14,9 @@ locals {
     var.anyscale_trusted_role_arns, var.anyscale_default_trusted_role_arns
   )
 
-  cloud_id_provided         = var.anyscale_cloud_id != null ? true : false
-  cloud_and_org_id_provided = var.anyscale_cloud_id != null && var.anyscale_org_id != null ? true : false
-  org_id_provided           = var.anyscale_org_id != null ? true : false
+  cloud_id_provided = var.anyscale_cloud_id != null ? true : false
 
-  log_group_cloud_and_org_id_arn = local.cloud_and_org_id_provided ? "arn:aws:logs:*:${local.account_id}:log-group:/anyscale*" : null
-  log_group_org_id_arn           = local.org_id_provided ? "arn:aws:logs:*:${local.account_id}:log-group:/anyscale*" : null
-  log_group_cloud_id_arn         = local.cloud_id_provided ? "arn:aws:logs:*:${local.account_id}:log-group:/anyscale*" : null
-  log_group_arn = coalesce(
-    local.log_group_cloud_and_org_id_arn,
-    local.log_group_org_id_arn,
-    local.log_group_cloud_id_arn,
-    "arn:aws:logs:*:${local.account_id}:log-group:/anyscale*"
-  )
+  log_group_arn = "arn:aws:logs:*:${local.account_id}:log-group:/anyscale*"
 }
 # Allow Anyscale account access to assume this role.
 data "aws_iam_policy_document" "iam_anyscale_crossacct_assumerole_policy" {
