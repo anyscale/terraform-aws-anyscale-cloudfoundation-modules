@@ -146,6 +146,12 @@ Destroy permanently deletes the cloud, including an imported cloud, and its AWS 
 anything you need first. Empty the S3 bucket, including its versions and delete markers: otherwise the deletion can fail
 after the cloud is already gone. If that happens, empty the bucket and run destroy again.
 
+**Before you confirm, check that the plan shows `anyscale_cloud.this` with your cloud's ID marked for destruction.**
+If the ID is wrong, answer `no`. If the cloud is missing, answer `no` unless you've independently confirmed that an
+earlier destroy deleted it. To verify deletion, check the Anyscale console with an account that can see all clouds in
+the correct organization. The token may have lost access or belong to another organization, and Terraform doesn't
+always warn you. Going on would delete the network and IAM roles that the cloud still uses. Don't use `-auto-approve`.
+
 ```bash
 terraform destroy
 ```
