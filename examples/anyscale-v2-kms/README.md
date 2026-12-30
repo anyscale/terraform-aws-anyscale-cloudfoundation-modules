@@ -64,10 +64,12 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
    terraform plan
    ```
 
-   A new stack should show the AWS resources and one `anyscale_cloud` to add. If the plan warns about an existing
-   name or external ID, stop and check which resources the cloud uses. For a separate stack, choose a unique name
-   and external ID. The warning does not block apply. Applying can take over a same-name cloud and disable automatic
-   user access, lineage tracking and aggregated logs, or register the same resources twice under different names.
+   A new stack should show the AWS resources and one `anyscale_cloud` to add.
+
+   Before you apply, make sure that no cloud with this name, or on these AWS resources, already exists. If one does,
+   set `anyscale_cloud_id` first and follow the import steps below. Otherwise the apply can take the cloud over and
+   change its settings, or register the same resources as a second cloud, and **the plan won't tell you**: it shows a
+   create in both cases.
 
 4. Apply:
 
@@ -82,9 +84,6 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
    ```
 
 ## Finish the setup
-
-Until you set the cloud's ID, every plan warns that a cloud with this name or external ID already exists. That is
-expected at this point: the warning is about the cloud you just created, and it stops once the ID is set.
 
 Set the cloud's ID in `terraform.tfvars`:
 

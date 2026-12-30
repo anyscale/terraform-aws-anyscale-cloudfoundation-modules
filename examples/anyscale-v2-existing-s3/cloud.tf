@@ -5,6 +5,9 @@
 # The organization that the Anyscale API token belongs to.
 data "anyscale_organization" "current" {}
 
+# If a cloud with this name, or on these AWS resources, already exists, set anyscale_cloud_id
+# before the first apply. Otherwise the apply takes over a cloud with the same name, or registers
+# these resources as a second cloud. The plan shows a create in both cases.
 resource "anyscale_cloud" "this" {
   name           = var.anyscale_cloud_name
   cloud_provider = "AWS"
@@ -56,17 +59,5 @@ import {
   id       = each.value
 }
 
-# Without anyscale_cloud_id, an apply takes over a cloud that has the same name, or
-# registers a second cloud if the name is different. The plan shows both as a create, so
-# this check warns about them.
+# The clouds this token can see. The precondition on anyscale_cloud.this checks anyscale_cloud_id against them.
 data "anyscale_clouds" "existing" {}
-
-check "cloud_not_already_registered" {
-  assert {
-    condition = var.anyscale_cloud_id != null || length([
-      for cloud in data.anyscale_clouds.existing.clouds : cloud.id
-      if cloud.name == var.anyscale_cloud_name || cloud.external_id == module.aws_anyscale_v2_existing_s3.anyscale_iam_role_external_id
-    ]) == 0
-    error_message = "An Anyscale Cloud with this name or external ID already exists. Stop and check which AWS resources it uses. If this configuration created it, set anyscale_cloud_id to the anyscale_cloud_id output. If you registered these same resources with the Anyscale CLI, follow the import steps in the README. For a separate cloud, choose a different name and external ID."
-  }
-}
