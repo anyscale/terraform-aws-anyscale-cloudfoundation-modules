@@ -1,17 +1,15 @@
 # Anyscale v2 Stack with an Existing VPC
 
-This **example** builds the AWS resources that an Anyscale Cloud runs on, all sharing a common name prefix, and
-registers the cloud with the Anyscale provider in the same apply. It puts its security group, EFS mount targets and
-an S3 gateway endpoint into a VPC that you already have, and creates no VPC of its own. A second apply, once the
-cloud has an ID, tags the resources with that ID and narrows the control plane role.
+This example registers an Anyscale Cloud in an existing VPC. It creates a security group in that VPC and one EFS
+mount target per distinct subnet availability zone. A second apply tags the managed resources with the cloud ID and
+narrows the control plane role.
 
 This example builds:
 - An Anyscale Cloud that uses the resources below
 - Security groups that allow access to the clusters from the addresses you choose, in your VPC
 - IAM roles for the control plane and the data plane
 - An S3 bucket with the custom tags this example sets, and its bucket policy
-- An EFS file system, with mount targets in your subnets
-- A gateway VPC endpoint for S3 in your VPC
+- An EFS file system with one mount target per selected availability zone
 
 The subnets you pass in must be in `existing_vpc_id`, and they must be able to reach the internet, directly or
 through a NAT gateway, for the clusters to start.
@@ -112,8 +110,6 @@ cloud instead of creating a new one.
    anyscale_cloud_name = "my-existing-cloud"
    anyscale_cloud_id   = "cld_1234567890abcdef"
    ```
-
-   If your inputs still set `anyscale_org_id`, remove it: that value now comes from the token.
 
    Leave `anyscale_external_id` as it is, even if your value already includes your organization ID. A different value
    replaces the cloud. If you no longer have the value, take the cloud's external ID and remove the first

@@ -8,10 +8,8 @@
 
 # Anyscale v2 Stack with Private Subnets
 
-This **example** builds the AWS resources that an Anyscale Cloud runs on, all sharing a common name prefix, and
-registers the cloud with the Anyscale provider in the same apply. Its clusters run in private subnets, so you need a
-VPN, Transit Gateway, PrivateLink or similar to reach them from your own network. It registers a private cloud. A
-second apply, once the cloud has an ID, tags the resources with that ID and narrows the control plane role.
+This example creates AWS resources and registers a private Anyscale Cloud in the same apply. Clusters run in
+private subnets. A second apply tags the resources with the cloud ID and narrows the control plane role.
 
 This example builds:
 - An Anyscale Cloud that uses the resources below, registered as a private cloud
@@ -22,8 +20,9 @@ This example builds:
 - An EFS file system
 - A MemoryDB cluster for Anyscale Services head node high availability
 
-This example has no `customer_ingress_cidr_ranges`: the security group allows only the VPC's own CIDR, and you
-reach the clusters over your private connection.
+Provide a private route to the clusters. The ingress rule in `main.tf` allows `172.24.0.0/16`. If a VPN or Transit
+Gateway preserves a source address outside that range, include the required client CIDRs in
+`security_group_ingress_allow_access_from_cidr_range`.
 
 ## Before you start
 
@@ -169,6 +168,7 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 | Name | Version |
 | ---- | ------- |
 | <a name="provider_anyscale"></a> [anyscale](#provider\_anyscale) | >= 0.52.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 5.0, < 7.0 |
 
 ## Modules
 
@@ -181,6 +181,7 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 | Name | Type |
 | ---- | ---- |
 | [anyscale_cloud.this](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/resources/cloud) | resource |
+| [aws_iam_role_policy.memorydb_describe](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [anyscale_clouds.existing](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/data-sources/clouds) | data source |
 | [anyscale_organization.current](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/data-sources/organization) | data source |
 

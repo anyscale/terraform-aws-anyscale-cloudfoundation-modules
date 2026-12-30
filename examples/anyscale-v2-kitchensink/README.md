@@ -16,9 +16,9 @@ This example builds:
 - An EFS file system with lifecycle policies
 - A MemoryDB cluster for Anyscale Services head node high availability
 
-This example uses fixed names, such as `anyscale-kitchensink-memorydb`. The IAM policy that reads the MemoryDB
-cluster names that cluster, so if you rename it, change both. Its security group override replaces
-`customer_ingress_cidr_ranges`, so set the addresses you need in that map rather than in the variable.
+This example uses fixed names, including `anyscale-kitchensink-memorydb`. Choose unique names before running
+another copy in the same account and region. Its security group override replaces `customer_ingress_cidr_ranges`, so
+set the addresses you need in that map rather than in the variable.
 
 ## Before you start
 
@@ -181,6 +181,7 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 | Name | Type |
 | ---- | ---- |
 | [anyscale_cloud.this](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/resources/cloud) | resource |
+| [aws_iam_role_policy.memorydb_describe](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [anyscale_clouds.existing](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/data-sources/clouds) | data source |
 | [anyscale_organization.current](https://registry.terraform.io/providers/anyscale/anyscale/latest/docs/data-sources/organization) | data source |
 | [aws_iam_policy_document.custom_s3_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |

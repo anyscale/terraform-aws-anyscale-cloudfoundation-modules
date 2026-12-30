@@ -7,15 +7,14 @@ apply creates the AWS resources and the cloud. `anyscale-v2` is the only example
 Anyscale CLI; see [its README](anyscale-v2/README.md) for why.
 
 ### anyscale-v2
-This builds the fewest AWS resources needed to run Anyscale, with the fewest parameters:
+This example uses a small set of inputs to create these AWS resources
   - IAM Roles
   - S3 Bucket
   - VPC with publicly routed subnets (no internal)
   - VPC Security Groups
 
-It does not create EFS or register a Cloud. It also does not set an external ID, which the released provider handles
-less well. This example registers the Anyscale Cloud with the Anyscale CLI, and its outputs include the command to do
-it. For one apply that also registers the cloud, use [anyscale-v2-commonname](anyscale-v2-commonname/README.md).
+This example also creates EFS. It leaves registration to the Anyscale CLI and outputs the command to run. It sets no
+explicit external ID. For provider registration, see [anyscale-v2-commonname](anyscale-v2-commonname/README.md).
 
 ### anyscale-v2-commonname
 This builds the foundational Anyscale Cloud Resources with a Common Name including:
@@ -41,7 +40,7 @@ This builds foundational Anyscale Cloud Resources but expects an existing VPC. I
   - S3 Bucket
   - VPC Security Groups allowing public from Anyscale
   - EFS
-  - S3 gateway VPC endpoint in the existing VPC
+  - No new VPC, subnets or S3 gateway endpoint
 
 ### anyscale-v2-kitchensink
 This uses as many non-contradicting variables as possible to create the resources needed for an Anyscale Cloud. It creates:

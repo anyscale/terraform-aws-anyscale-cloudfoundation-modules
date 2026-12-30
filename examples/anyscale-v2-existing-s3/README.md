@@ -13,8 +13,8 @@ This example builds:
   that lets those roles use your bucket
 - An EFS file system
 
-This example creates no S3 bucket and no bucket policy. Your bucket must be in the same AWS account and region as
-the cloud, and if it has a bucket policy, that policy must allow the roles this example creates.
+This example manages neither the bucket nor its bucket policy. Use a bucket in the cloud's account and region.
+Check that the bucket policy does not deny the roles the access granted by their IAM policy.
 
 ## Before you start
 

@@ -33,8 +33,8 @@ resource "anyscale_cloud" "this" {
   }
 
   # On destroy, Anyscale uses the control plane role to remove load balancers, so the
-  # role and its policies must outlive the cloud.
-  depends_on = [module.aws_anyscale_v2_private_vpc]
+  # role and its policies, including the MemoryDB policy, must outlive the cloud.
+  depends_on = [module.aws_anyscale_v2_private_vpc, aws_iam_role_policy.memorydb_describe]
 
   lifecycle {
     # A cloud ID that names a different cloud would tag these resources with that cloud's

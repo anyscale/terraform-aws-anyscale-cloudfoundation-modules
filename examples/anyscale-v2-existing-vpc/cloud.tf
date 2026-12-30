@@ -9,6 +9,13 @@ data "anyscale_organization" "current" {}
 data "aws_subnet" "existing" {
   for_each = toset(var.existing_subnet_ids)
   id       = each.value
+
+  lifecycle {
+    postcondition {
+      condition     = self.vpc_id == var.existing_vpc_id
+      error_message = "Every subnet in existing_subnet_ids must belong to existing_vpc_id."
+    }
+  }
 }
 
 resource "anyscale_cloud" "this" {
