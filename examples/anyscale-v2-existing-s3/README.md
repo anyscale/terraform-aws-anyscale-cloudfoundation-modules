@@ -148,6 +148,11 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
 
 `terraform destroy` deletes the Anyscale Cloud as well as the AWS resources. This can't be undone.
 
+**Before you confirm the destroy, check that the plan lists `anyscale_cloud.this` with your cloud's ID.** If the cloud
+is missing and an earlier destroy didn't already delete it, answer `no`: the Anyscale token may belong to another
+organization or lack access to the cloud, and Terraform doesn't always warn you. Going on would delete the network and
+IAM roles that the cloud still uses. Don't use `-auto-approve`.
+
 - This example doesn't delete your existing S3 bucket, so the bucket and its objects stay after the destroy.
 - The resources are deleted in a safe order. The control plane role and its policies live until the cloud is gone,
   because the provider uses that role to remove the cloud's load balancers.
