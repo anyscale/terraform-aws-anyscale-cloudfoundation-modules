@@ -77,7 +77,12 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
    terraform apply
    ```
 
-   The apply creates the AWS resources and registers the cloud. Then read the cloud's ID:
+   If registration reports access denied for `memorydb:DescribeClusters`, check that the control plane role's inline
+   policy names the correct cluster ARN. Allow time for IAM changes to propagate, then run `terraform plan`. The
+   cloud may already exist even though registration failed. Check the cloud and Terraform state before retrying.
+   Stop if the plan would replace a cloud you need to keep or add a cloud that already exists.
+
+   After a successful apply, read the cloud's ID:
 
    ```sh
    terraform output -raw anyscale_cloud_id

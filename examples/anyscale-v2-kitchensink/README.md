@@ -16,9 +16,10 @@ This example builds:
 - An EFS file system with lifecycle policies
 - A MemoryDB cluster for Anyscale Services head node high availability
 
-This example uses fixed names, including `anyscale-kitchensink-memorydb`. Choose unique names before running
-another copy in the same account and region. Its security group override replaces `customer_ingress_cidr_ranges`, so
-set the addresses you need in that map rather than in the variable.
+For another deployment, choose a unique S3 bucket name and unique IAM role and managed policy names across the AWS
+account, even in a different region. Within the same account and region, also change the fixed MemoryDB cluster and
+subnet group names. Its security group override replaces `customer_ingress_cidr_ranges`, so set the addresses you
+need in that map rather than in the variable.
 
 ## Before you start
 
@@ -77,7 +78,12 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
    terraform apply
    ```
 
-   The apply creates the AWS resources and registers the cloud. Then read the cloud's ID:
+   If registration reports access denied for `memorydb:DescribeClusters`, check that the control plane role's inline
+   policy names the correct cluster ARN. Allow time for IAM changes to propagate, then run `terraform plan`. The
+   cloud may already exist even though registration failed. Check the cloud and Terraform state before retrying.
+   Stop if the plan would replace a cloud you need to keep or add a cloud that already exists.
+
+   After a successful apply, read the cloud's ID:
 
    ```sh
    terraform output -raw anyscale_cloud_id
