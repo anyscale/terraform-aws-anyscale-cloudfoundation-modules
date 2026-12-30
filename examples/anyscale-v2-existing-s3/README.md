@@ -82,6 +82,9 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
 
 ## Finish the setup
 
+Until you set the cloud's ID, every plan warns that a cloud with this name or external ID already exists. That is
+expected at this point: the warning is about the cloud you just created, and it stops once the ID is set.
+
 Set the cloud's ID in `terraform.tfvars`:
 
 ```hcl
@@ -94,8 +97,9 @@ Then apply again:
 terraform apply
 ```
 
-These are in-place changes. They add the `anyscale-cloud-id` tag to the AWS resources, and they limit the control
-plane role to cluster instances that carry that tag. The plan should show nothing to destroy.
+These are in-place changes. They add the `anyscale-cloud-id` tag to the AWS resources, and tag conditions to
+selected control plane permissions, including those to manage EC2 instances, load balancers, certificates and
+CloudFormation stacks. The plan should show nothing to destroy.
 
 ## If you already registered this cloud with the CLI
 
@@ -151,6 +155,9 @@ the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with 
   `DELETING`, deletion cannot be undone. If teardown reports running clusters, terminate them and retry
   `terraform destroy`.
 - Destroy also deletes an imported cloud. To keep the cloud, don't destroy its AWS resources.
+- After the cloud is deleted, remove `anyscale_cloud_id` from `terraform.tfvars` before you plan or apply this
+  configuration again. Otherwise Terraform fails with `Cannot import non-existent remote object`. `terraform destroy`
+  still works with the ID set.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
