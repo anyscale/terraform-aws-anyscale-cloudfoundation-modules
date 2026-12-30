@@ -1,47 +1,41 @@
 # Anyscale v2 Stack - Minimal Parameters
 
-This learning example creates AWS resources, including EFS, and leaves cloud registration to the Anyscale CLI.
-Customize it before production use.
+This learning example creates the AWS resources for an Anyscale Cloud, including EFS, from a few inputs. You then
+register the cloud with the Anyscale CLI. Customize it before production use.
 
-## Why this example uses the CLI
-
-Every other `anyscale-v2-*` example registers the cloud with the Anyscale provider in the same apply, and a second
-apply finishes the setup. This example stays on the Anyscale CLI:
-
-- It keeps a short CLI walkthrough available.
-- It demonstrates registration without an explicit external ID. Anyscale recommends setting one.
-
-If you want one apply that creates the AWS resources and registers the cloud, use
+It is the only example that uses the CLI, and it shows registration without an explicit external ID. Anyscale
+recommends setting one. To create the resources and register the cloud in one apply, use
 [anyscale-v2-commonname](../anyscale-v2-commonname/README.md) instead.
 
-## To execute
-A general understanding of Terraform and AWS are useful for executing this Terraform. For a high level overview of both,
-please see the [getting started guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md).
-Terraform 1.9.0 or later is required.
+## Before you start
 
-## Using with Anyscale CLI
+You need Terraform 1.9.0 or later. If you are new to Terraform or AWS, read the [getting started
+guide](https://github.com/anyscale/terraform-aws-anyscale-cloudfoundation-modules/blob/main/getting-started.md).
 
-The outputs from this Terraform can be used to register an Anyscale Cloud with the Anyscale CLI. To use:
-1. Make sure you have the latest Anyscale CLI installed `pip install anyscale --upgrade`
-2. The terraform output, `anyscale_register_command` will provide an example Anyscale CLI command that can be used to register an Anyscale Cloud. You will need to change `<CUSTOMER_DEFINED_NAME>` to a cloud name that you would like to use.
+## Register the cloud with the Anyscale CLI
 
-example:
+After you apply this example:
 
-```
-anyscale cloud register --provider aws \
-  --name <CUSTOMER_DEFINED_NAME> \
-  --region <VPC_REGION> \
-  --vpc-id <VPC ID FROM Outputs> \
-  --subnet-ids <SUBNET_ID1>,<SUBNET_ID2>,<SUBNET_ID3>,<SUBNET_ID4> \
-  --efs-id <FILE_SYSTEM_ID> \
-  --anyscale-iam-role-id <ANYSCALE_IAM_ROLE_ARN> \
-  --instance-iam-role-id <INSTANCE_IAM_ROLE_ARN> \
-  --security-group-ids <SECURITY_GROUP_ID> \
-  --s3-bucket-id <S3_BUCKET_NAME>
+1. Install the latest Anyscale CLI: `pip install anyscale --upgrade`.
+2. Copy the command from the `anyscale_register_command` output, replace `<CUSTOMER_DEFINED_NAME>` with a name for
+   your cloud, and run it. Then verify the cloud:
 
-anyscale cloud verify --name <CUSTOMER_DEFINED_NAME>
-anyscale cloud delete --name <CUSTOMER_DEFINED_NAME>
-```
+   ```sh
+   anyscale cloud register --provider aws \
+     --name <CUSTOMER_DEFINED_NAME> \
+     --region <VPC_REGION> \
+     --vpc-id <VPC ID FROM Outputs> \
+     --subnet-ids <SUBNET_ID1>,<SUBNET_ID2>,<SUBNET_ID3>,<SUBNET_ID4> \
+     --efs-id <FILE_SYSTEM_ID> \
+     --anyscale-iam-role-id <ANYSCALE_IAM_ROLE_ARN> \
+     --instance-iam-role-id <INSTANCE_IAM_ROLE_ARN> \
+     --security-group-ids <SECURITY_GROUP_ID> \
+     --s3-bucket-id <S3_BUCKET_NAME>
+
+   anyscale cloud verify --name <CUSTOMER_DEFINED_NAME>
+   ```
+
+To delete the cloud, run `anyscale cloud delete --name <CUSTOMER_DEFINED_NAME>`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

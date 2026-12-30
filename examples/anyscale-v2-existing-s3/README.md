@@ -1,40 +1,33 @@
 # Anyscale v2 Stack with an Existing S3 Bucket
 
-This **example** builds the AWS resources that an Anyscale Cloud runs on, all sharing a common name prefix, and
-registers the cloud with the Anyscale provider in the same apply. It uses an S3 bucket that you already have instead
-of creating one. A second apply, once the cloud has an ID, tags the resources with that ID and narrows the control
-plane role.
+This example creates the AWS resources for an Anyscale Cloud, except the S3 bucket, and registers the cloud in the
+same apply. A second apply finishes the setup.
 
-This example builds:
-- An Anyscale Cloud that uses the resources below
-- A VPC with an internet gateway and publicly routed subnets (no private subnets)
-- Security groups that allow access to the clusters from the addresses you choose
-- IAM roles for the control plane and the data plane, plus an additional data plane CloudWatch policy and a policy
-  that lets those roles use your bucket
-- An EFS file system
+What sets this example apart:
 
-This example manages neither the bucket nor its bucket policy. Use a bucket in the cloud's account and region.
-Check that the bucket policy does not deny the roles the access granted by their IAM policy.
+- It uses your bucket and doesn't manage the bucket or its policy. The bucket must be in the cloud's account and
+  region, and its policy must not deny the access that this example gives the IAM roles.
+- Clusters run in public subnets. Only the addresses you choose can reach them.
+- It creates an EFS file system.
 
 ## Before you start
 
 You need:
 
-- Terraform 1.9.0 or later, or OpenTofu 1.9.0 or later. The commands below use `terraform`; `tofu` works the same.
-- AWS credentials for the account the cloud runs in, in a form the AWS provider reads: environment variables, a
-  shared profile, or SSO.
-- An Anyscale token. Install the Anyscale CLI and run `anyscale login`, which writes the token file the provider
-  reads, or export `ANYSCALE_CLI_TOKEN`. Don't put the token in a `.tf` or `.tfvars` file.
+- Terraform or OpenTofu 1.9.0 or later. With OpenTofu, run `tofu` instead of `terraform`.
+- AWS credentials for the cloud's account, from environment variables, a shared profile or SSO.
+- An Anyscale token. Install the Anyscale CLI and run `anyscale login`, or export `ANYSCALE_CLI_TOKEN`. Never put the
+  token in a `.tf` or `.tfvars` file.
 
 ## Create the cloud
 
-These steps are for a new cloud with new AWS resources. If these AWS resources are already registered
-as a cloud, skip to [If you already registered this cloud with the CLI](#if-you-already-registered-this-cloud-with-the-cli).
+**Before the first apply, make sure that no cloud with this name, or on these AWS resources, already exists.** If one
+does, set `anyscale_cloud_id` first and follow [the import steps](#if-you-already-registered-this-cloud-with-the-cli).
+Otherwise the apply can take the cloud over and change its settings, or register the same resources as a second cloud.
+**The plan won't tell you:** it shows a create in both cases.
 
-Run these commands from the `examples/anyscale-v2-existing-s3/` folder in a checkout of this repository.
-Choose a cloud name and an external ID that no other cloud in your Anyscale organization uses.
-
-1. Create a `terraform.tfvars` file:
+1. In a checkout of this repository, change to `examples/anyscale-v2-existing-s3` and create a `terraform.tfvars`
+   file:
 
    ```hcl
    aws_region                   = "us-east-2"
@@ -44,125 +37,94 @@ Choose a cloud name and an external ID that no other cloud in your Anyscale orga
    existing_s3_bucket_arn       = "arn:aws:s3:::my-existing-bucket"
    ```
 
-   `anyscale_cloud_name` is the cloud's name, and it can't be changed later. `anyscale_external_id` is a string of
-   your choosing: this example puts your Anyscale organization ID and a dash in front of it and locks the control
-   plane role's trust policy to the result. Set it, or set `anyscale_cloud_id` when importing a cloud that was
-   registered without one. `existing_s3_bucket_arn` names the bucket to use. Set `customer_ingress_cidr_ranges` to
-   the addresses that need to reach your clusters. Optionally set `common_prefix` to change the name prefix; its
-   default is meant for testing.
+   - `anyscale_cloud_name`: a name that no other cloud in your Anyscale organization uses. It can't be changed later.
+   - `anyscale_external_id`: a string you choose, also unique in your organization. Enter only your own part: the
+     example adds your organization ID and a dash in front.
+   - `existing_s3_bucket_arn`: the bucket to use.
+   - `customer_ingress_cidr_ranges`: the addresses that need to reach your clusters.
+   - `common_prefix` (optional): the prefix of the resource names. The default is meant for testing.
 
-2. Download the providers:
+2. Review the plan:
 
    ```sh
    terraform init
-   ```
-
-3. Review the plan:
-
-   ```sh
    terraform plan
    ```
 
-   A new stack should show the AWS resources and one `anyscale_cloud` to add.
+   It should add the AWS resources and one `anyscale_cloud`.
 
-   Before you apply, make sure that no cloud with this name, or on these AWS resources, already exists. If one does,
-   set `anyscale_cloud_id` first and follow the import steps below. Otherwise the apply can take the cloud over and
-   change its settings, or register the same resources as a second cloud, and **the plan won't tell you**: it shows a
-   create in both cases.
-
-4. Apply:
+3. Apply, then read the cloud's ID:
 
    ```sh
    terraform apply
-   ```
-
-   The apply creates the AWS resources and registers the cloud. Then read the cloud's ID:
-
-   ```sh
    terraform output -raw anyscale_cloud_id
    ```
 
 ## Finish the setup
 
-Set the cloud's ID in `terraform.tfvars`:
+Add the ID to `terraform.tfvars`, then run `terraform apply` again:
 
 ```hcl
 anyscale_cloud_id = "cld_1234567890abcdef"
 ```
 
-Then apply again:
-
-```sh
-terraform apply
-```
-
-These are in-place changes. They add the `anyscale-cloud-id` tag to the AWS resources, and tag conditions to
-selected control plane permissions, including those to manage EC2 instances, load balancers, certificates and
-CloudFormation stacks. The plan should show nothing to destroy.
+The plan should show only in-place changes and nothing to destroy. It tags the AWS resources with the cloud's ID and
+adds tag conditions to selected control plane permissions.
 
 ## If you already registered this cloud with the CLI
 
-Start from the Terraform state that manages these AWS resources. If the plan would create the VPC, roles or
-EFS file system, or add a cloud, stop and check the workspace, state and inputs. If these AWS resources are
-already registered as an Anyscale Cloud, for example with the Anyscale CLI, Terraform can import that cloud
-instead of creating a new one.
+Terraform can import the cloud instead of creating a new one. Start from the Terraform state that already manages
+these AWS resources.
 
-1. Add the existing cloud's name and ID to `terraform.tfvars`:
+1. Add the cloud's name and ID to `terraform.tfvars`:
 
    ```hcl
    anyscale_cloud_name = "my-existing-cloud"
    anyscale_cloud_id   = "cld_1234567890abcdef"
    ```
 
-   If your inputs still set `anyscale_org_id`, remove it: that value now comes from the token.
+   - Leave `anyscale_external_id` exactly as it is, even if it already includes your organization ID. A different
+     value replaces the cloud. If you no longer have it, take the cloud's external ID and remove the first
+     `<organization ID>-`.
+   - If the cloud was registered without an external ID, leave `anyscale_external_id` unset.
+   - If your inputs still set `anyscale_org_id`, remove it. That value now comes from the token.
 
-   Leave `anyscale_external_id` as it is, even if your value already includes your organization ID. A different value
-   replaces the cloud. If you no longer have the value, take the cloud's external ID and remove the first
-   `<organization ID>-` from it.
-
-   If the cloud was registered without an external ID, leave `anyscale_external_id` unset too. The module then puts
-   the cloud ID in its trust policy instead, and the provider does the same for the cloud, so neither replaces it.
-
-2. Run:
+2. Review the plan:
 
    ```sh
    terraform init -upgrade
    terraform plan
    ```
 
-3. Read the plan. It should say `1 to import` and `0 to destroy`. If it says the cloud must be replaced, stop and
-   make the configuration match the existing cloud. If it changes a setting you want to keep, such as
-   `auto_add_user`, add that setting to `cloud.tf`.
+   It should say `1 to import` and `0 to destroy`.
 
-4. Apply:
+   - If it would create the VPC, roles or EFS file system, or add a cloud, stop. Check the workspace, state and
+     inputs.
+   - If it would replace the cloud, stop. Make the configuration match the existing cloud.
+   - If it changes a setting you want to keep, such as `auto_add_user`, add that setting to `cloud.tf`.
 
-   ```sh
-   terraform apply
-   ```
+3. Run `terraform apply`.
 
-To keep registering clouds with the CLI instead, stay on the release of this module that you already use, or follow
-the [`anyscale-v2`](../anyscale-v2/) example, which still registers clouds with the CLI.
+To keep using the CLI instead, stay on your current release of this module, or follow the
+[`anyscale-v2`](../anyscale-v2/) example.
 
 ## Delete the cloud
 
-`terraform destroy` deletes the Anyscale Cloud as well as the AWS resources. This can't be undone.
+`terraform destroy` deletes the Anyscale Cloud, imported or not, as well as the AWS resources. This can't be undone.
+Your S3 bucket and its objects are kept.
 
-**Before you confirm, check that the plan shows `anyscale_cloud.this` with your cloud's ID marked for destruction.**
-If the ID is wrong, answer `no`. If the cloud is missing, answer `no` unless you've independently confirmed that an
-earlier destroy deleted it. To verify deletion, check the Anyscale console with an account that can see all clouds in
-the correct organization. The token may have lost access or belong to another organization, and Terraform doesn't
-always warn you. Going on would delete the network and IAM roles that the cloud still uses. Don't use `-auto-approve`.
+1. Terminate running clusters. They block the deletion.
+2. Run `terraform destroy`, without `-auto-approve`. **Before you confirm, check that the plan destroys
+   `anyscale_cloud.this` with your cloud's ID.**
 
-- This example doesn't delete your existing S3 bucket, so the bucket and its objects stay after the destroy.
-- The resources are deleted in a safe order. The control plane role and its policies live until the cloud is gone,
-  because the provider uses that role to remove the cloud's load balancers.
-- Cloud deletion has a 30-minute default timeout, including load balancer removal. Once the cloud reaches
-  `DELETING`, deletion cannot be undone. If teardown reports running clusters, terminate them and retry
-  `terraform destroy`.
-- Destroy also deletes an imported cloud. To keep the cloud, don't destroy its AWS resources.
-- After the cloud is deleted, remove `anyscale_cloud_id` from `terraform.tfvars` before you plan or apply this
-  configuration again. Otherwise Terraform fails with `Cannot import non-existent remote object`. `terraform destroy`
-  still works with the ID set.
+   - If the ID is wrong, answer `no`.
+   - If the cloud is missing, answer `no`, unless someone who can see all clouds in the right organization has
+     confirmed in the Anyscale console that it is already deleted. Your token may have lost access or belong to
+     another organization, and Terraform doesn't always warn you.
+
+   Going on without this check can delete the network and IAM roles that a live cloud still uses.
+3. After the cloud is deleted, remove `anyscale_cloud_id` from `terraform.tfvars`. Otherwise the next plan or apply
+   fails with `Cannot import non-existent remote object`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
