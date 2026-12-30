@@ -261,8 +261,8 @@ variable "create_anyscale_access_custom_policy" {
   description = <<-EOT
     (Optional) Determines whether to create the custom IAM policy for the Anyscale access role.
 
-    Set this to `true` when `anyscale_custom_policy` depends on a resource that doesn't exist yet. Otherwise Terraform
-    can't tell whether the policy is set, and the plan fails with `Invalid count argument`.
+    Set this to `true` if Terraform cannot determine at plan time whether the policy JSON is null.
+    This avoids an `Invalid count argument` error.
 
     - `null`: create the policy if `anyscale_custom_policy` is set.
     - `true`: create the policy. `anyscale_custom_policy` is then required.
@@ -403,8 +403,8 @@ variable "create_cluster_node_custom_policy" {
   description = <<-EOT
     (Optional) Determines whether to create the custom IAM policy for the cluster node role.
 
-    Set this to `true` when `anyscale_cluster_node_custom_policy` depends on a resource that doesn't exist yet. Otherwise Terraform
-    can't tell whether the policy is set, and the plan fails with `Invalid count argument`.
+    Set this to `true` if Terraform cannot determine at plan time whether the policy JSON is null.
+    This avoids an `Invalid count argument` error.
 
     - `null`: create the policy if `anyscale_cluster_node_custom_policy` is set.
     - `true`: create the policy. `anyscale_cluster_node_custom_policy` is then required.
