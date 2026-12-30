@@ -20,7 +20,10 @@ locals {
   anyscale_servicesv2_policy_name   = try(var.anyscale_access_servicesv2_policy_name, null)
   anyscale_servicesv2_policy_prefix = local.anyscale_servicesv2_policy_name != null ? null : var.anyscale_access_servicesv2_policy_prefix != null ? var.anyscale_access_servicesv2_policy_prefix : "anyscale-servicesv2-"
 
-  create_secrets_policy = var.module_enabled && (length(var.anyscale_cluster_node_byod_secret_arns) > 0 || var.anyscale_cluster_node_byod_custom_secrets_policy != null) ? true : false
+  create_secrets_policy = var.module_enabled && (
+    var.create_cluster_node_byod_secrets_policy != null ? var.create_cluster_node_byod_secrets_policy :
+    length(var.anyscale_cluster_node_byod_secret_arns) > 0 || var.anyscale_cluster_node_byod_custom_secrets_policy != null
+  )
 
   create_s3_bucket_access_policy     = var.module_enabled && var.create_iam_s3_policy ? true : false
   anyscale_iam_s3_policy_name_cld_id = var.anyscale_cloud_id != null && var.anyscale_iam_s3_policy_name_prefix == null && var.anyscale_iam_s3_policy_name == null ? "anyscale-${var.anyscale_cloud_id}-s3-" : null
