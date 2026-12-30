@@ -130,6 +130,7 @@ module "aws_anyscale_iam" {
   anyscale_cluster_node_custom_policy_description = var.anyscale_cluster_node_custom_policy_description
   anyscale_cluster_node_custom_policy             = var.anyscale_cluster_node_custom_policy
 
+  create_cluster_node_byod_secrets_policy               = var.create_cluster_node_byod_secrets_policy
   anyscale_cluster_node_byod_secrets_policy_name        = local.iam_cluster_node_secrets_plcy_name
   anyscale_cluster_node_byod_secrets_policy_prefix      = local.iam_cluster_node_secrets_plcy_prfx
   anyscale_cluster_node_byod_secrets_policy_description = var.anyscale_cluster_node_byod_secrets_policy_description

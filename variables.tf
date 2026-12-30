@@ -998,6 +998,36 @@ variable "anyscale_cluster_node_cloudwatch_policy_prefix" {
 }
 
 #- Secrets Manager Policy
+variable "create_cluster_node_byod_secrets_policy" {
+  description = <<-EOT
+    (Optional) Determines whether to create the Secrets Manager IAM policy for the cluster node role.
+
+    Set this to `true` if Terraform cannot determine at plan time whether the policy JSON is null or the list of secret ARNs is empty.
+    This avoids an `Invalid count argument` error.
+
+    - `null`: create the policy if `anyscale_cluster_node_byod_secret_arns` or `anyscale_cluster_node_byod_custom_secrets_policy` is set.
+    - `true`: create the policy. One of those two variables is then required.
+    - `false`: don't create the policy, even if one of them is set.
+
+    The value must be known at plan time. Default is `null`.
+
+    ex:
+    ```
+    create_cluster_node_byod_secrets_policy = true
+    ```
+  EOT
+  type        = bool
+  default     = null
+
+  validation {
+    condition = var.create_cluster_node_byod_secrets_policy == true ? (
+      length(var.anyscale_cluster_node_byod_secret_arns) > 0 ||
+      (var.anyscale_cluster_node_byod_custom_secrets_policy != null && var.anyscale_cluster_node_byod_custom_secrets_policy != "")
+    ) : true
+    error_message = "anyscale_cluster_node_byod_secret_arns or anyscale_cluster_node_byod_custom_secrets_policy must be set when create_cluster_node_byod_secrets_policy is true."
+  }
+}
+
 variable "anyscale_cluster_node_byod_secrets_policy_name" {
   description = <<-EOT
     (Optional) Name for the Anyscale cluster node Secrets IAM policy.
@@ -1082,7 +1112,7 @@ variable "anyscale_cluster_node_byod_secret_kms_arn" {
 variable "anyscale_cluster_node_byod_custom_secrets_policy" {
   description = <<-EOT
   (Optional) A custom IAM policy to attach to the cluster node role with access to the Secrets Manager secrets.
-  If provided, this will be used instead of generating a policy automatically.
+  If provided, this will be used instead of generating a policy automatically, unless you set `create_cluster_node_byod_secrets_policy` to `false`.
 
   ex:
   ```
