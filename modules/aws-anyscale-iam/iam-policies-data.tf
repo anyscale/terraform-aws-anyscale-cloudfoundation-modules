@@ -76,6 +76,7 @@ data "aws_iam_policy_document" "iam_anyscale_steadystate_policy" {
       # in the account.
       "ec2:DescribeAccountAttributes",
       "ec2:DescribeAvailabilityZones",
+      "ec2:DescribeCapacityReservations",
       "ec2:DescribeInstanceTypes",
       "ec2:DescribeRegions",
     ]
