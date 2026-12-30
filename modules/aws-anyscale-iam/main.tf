@@ -237,7 +237,7 @@ resource "aws_iam_role_policy_attachment" "anyscale_cluster_node_container_regis
 }
 
 resource "aws_iam_role_policy_attachment" "anyscale_cluster_node_custom_policy_attach" {
-  count = var.module_enabled && local.create_cluster_node_custom_policy ? 1 : 0
+  count = var.module_enabled && var.create_cluster_node_instance_profile && local.create_cluster_node_custom_policy ? 1 : 0
 
   role       = aws_iam_role.anyscale_cluster_node_role[0].name
   policy_arn = aws_iam_policy.anyscale_cluster_node_custom_policy[0].arn
@@ -251,14 +251,14 @@ resource "aws_iam_role_policy_attachment" "anyscale_cluster_node_managed_policy_
 }
 
 resource "aws_iam_role_policy_attachment" "anyscale_cluster_node_cloudwatch_policy_attach" {
-  count = var.module_enabled && var.create_cluster_node_cloudwatch_policy ? 1 : 0
+  count = var.module_enabled && var.create_cluster_node_instance_profile && var.create_cluster_node_cloudwatch_policy ? 1 : 0
 
   role       = aws_iam_role.anyscale_cluster_node_role[0].name
   policy_arn = aws_iam_policy.anyscale_cluster_node_cloudwatch_policy[0].arn
 }
 
 resource "aws_iam_role_policy_attachment" "anyscale_cluster_node_secretsmanager_policy_attach" {
-  count = var.module_enabled && local.create_secrets_policy ? 1 : 0
+  count = var.module_enabled && var.create_cluster_node_instance_profile && local.create_secrets_policy ? 1 : 0
 
   role       = one(aws_iam_role.anyscale_cluster_node_role[*].name)
   policy_arn = one(aws_iam_policy.anyscale_cluster_node_secretsmanager_policy[*].arn)
