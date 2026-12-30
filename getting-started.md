@@ -118,9 +118,6 @@ and confirm only if its plan still matches.
 
 ## If you already registered this cloud with the CLI
 
-If the cloud has no custom external ID, stop and stay on the release of this module that you use now: this example can't
-match it. For a separate CLI deployment, use the [anyscale-v2](examples/anyscale-v2) example.
-
 Use the original state, backend and workspace for these AWS resources. Confirm that the cloud's VPC, bucket and role ARNs
 are this deployment's, and that the Anyscale token belongs to the cloud's organization.
 
@@ -133,11 +130,16 @@ are this deployment's, and that the Anyscale token belongs to the cloud's organi
 
    Leave `anyscale_external_id` as it is, even if your value already includes your organization ID. A different value replaces the cloud: the live one is deleted first, and creating its successor isn't guaranteed. If you no longer have the value, take the cloud's external ID and remove the first `<organization ID>-` from it.
 
+   If the cloud was registered without an external ID, set `anyscale_external_id = null` in `terraform.tfvars`.
+
 2. Run `terraform init -upgrade`, then `terraform plan`.
 
 3. Expect `1 to import` and `0 to destroy`. Stop if Terraform proposes to add a cloud, create the VPC, roles or bucket, or replace or delete anything. Check the state and configuration against the live deployment. If the plan changes a setting you want to keep, such as `auto_add_user`, set it in `cloud.tf` and plan again.
 
 4. Run `terraform apply`.
+
+To keep using the CLI instead, stay on your current release of this module, or follow the
+[anyscale-v2](examples/anyscale-v2) example.
 
 ## Delete the cloud and its AWS resources
 
