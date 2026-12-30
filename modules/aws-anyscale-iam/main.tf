@@ -174,7 +174,10 @@ resource "aws_iam_instance_profile" "anyscale_cluster_node_role" {
   path = var.anyscale_cluster_node_role_path
   role = aws_iam_role.anyscale_cluster_node_role[0].name
 
-  # tags = var.tags
+  tags = merge(
+    local.module_tags,
+    var.tags,
+  )
 }
 
 #trivy:ignore:avd-aws-0057:Wildcard may be passed in IAM policy
