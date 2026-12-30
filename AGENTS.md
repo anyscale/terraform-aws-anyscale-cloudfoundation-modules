@@ -10,7 +10,7 @@ Terraform modules that build the AWS resources an Anyscale Cloud runs on. Custom
 - `test/`: end-to-end configurations and a Python script that registers a real Anyscale Cloud.
 - `.crystl/heroes/`: agent role definitions.
 - `.crystl/scripts/court-up.sh`: starts, restarts, or stops the Crystl Court defined in `.crystl/court.json`.
-- `.crystl/scripts/watch-hand.sh`: prints status changes of the court's hand and the workers it leads, and their reports to it, and through `watch-github.sh` this repository's pull requests, CI results, and release tags. Read-only.
+- `.crystl/scripts/court-watch.py` watches this gem and repository without changing either. It prints a startup summary, then reports questions, failed turns, cards, blocked or lost agents, worker reports to the hand, pull requests, new comments and reviews on them (who and what kind, never the text), CI results, CI waiting for approval, watched workflows, release tags, warnings and recoveries. Continuous mode keeps local state and a lock in the gitignored files under `.crystl/`. Its settings are in `.crystl/scripts/court-watch.json`. The same script runs in the Google module's and the provider's repositories, so nothing in it may name a repository, gem, shard, or workflow; this repository's names go in the JSON. `.crystl/scripts/tests/` holds its tests.
 
 ## Always follow
 
@@ -55,6 +55,8 @@ tflint --init --config="$PWD/.tflint.hcl" && tflint --recursive --config="$PWD/.
 terraform-docs -c .terraform-docs.yml --output-mode inject --output-file README.md <directory>   # for each module or example you changed
 pre-commit run --files <changed files>                # setup and required tools: see .pre-commit-config.yaml
 ```
+
+The court watch is Python, not HCL. Whenever you change it, run its tests with `.crystl/scripts/tests/run.sh`; they need no network and no Crystl, and take seconds.
 
 <!-- crystl-cli:begin v2.338.0 -->
 ## Crystl CLI (agent-callable)
