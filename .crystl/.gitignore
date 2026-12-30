@@ -5,3 +5,4 @@
 !heroes/**
 !scripts/
 !scripts/**
+__pycache__/

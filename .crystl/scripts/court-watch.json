@@ -1,0 +1,8 @@
+{
+  "workflows": [
+    {"file": "main.yml", "branch": "main"},
+    {"file": "lint-workflows.yml", "branch": "main", "event": "push"},
+    {"file": "create-release.yml"}
+  ],
+  "ignoreChecks": ["buildkite/"]
+}
