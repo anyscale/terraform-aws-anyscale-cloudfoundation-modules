@@ -1,56 +1,19 @@
 # Examples for creating Anyscale related resources
 
-These examples are for learning purposes and should be modified for your particular production use cases.
+These examples are for learning. Change them to fit your needs before production use.
 
-### anyscale-v2-commonname
-This builds the foundational Anyscale Cloud Resources with a Common Name including:
-  - IAM Roles
-  - S3 Bucket
-  - VPC with publicly routed subnets (no internal)
-  - VPC Security Groups allowing public from Anyscale
+Each one creates IAM roles, security groups, a VPC and an S3 bucket, and registers the Anyscale Cloud with the Anyscale
+provider in the same apply, except where the table says otherwise.
 
-### anyscale-v2-existing-s3
-This builds the resources required to run Anyscale, but requires an Existing S3 bucket:
-  - IAM Roles
-  - VPC with publicly routed subnets
-  - VPC Security Groups
-  - S3 Policy on an existing S3 Bucket
-  - EFS
-
-### anysale-v2-existing-vpc
-This builds foundational Anyscale Cloud Resources but expects an existing VPC. It creates:
-  - IAM Roles
-  - S3 Bucket
-  - VPC Security Groups allowing public from Anyscale
-  - EFS
-
-### anyscale-v2-kitchensink
-This uses as many non-contradicting variables as possible to create the resources needed for an Anyscale Cloud. It creates:
-  - IAM Roles
-  - S3 Bucket
-  - VPC
-  - VPC Security Groups
-  - EFS
-  - MemoryDB for HA Head nodes
-
-### anyscale-v2-kms
-This example creates and uses a KMS key to encrypt both S3 and EFS. It creates:
-  - KMS Key
-  - KMS Key Policy
-  - IAM Roles
-  - S3 Bucket encrypted with KMS
-  - VPC
-  - VPC Security Groups
-  - EFS encrypted with KMS
-
-### anyscale-v2-privatesubnets
-This example creates a private networking solution for Anyscale. It requires a VPN or some other connectivity to manage end user traffic to the Anyscale Clusters. It creates:
-  - IAM Roles
-  - S3 Bucket
-  - VPC with a Public Internet Gateway, Private Subnets with NAT Gateways
-  - VPC Security Groups allowing only internal traffic inbound to the Anyscale Clusters
-  - EFS
-
+| Example | What sets it apart |
+| ------- | ------------------ |
+| [anyscale-v2-commonname](anyscale-v2-commonname/README.md) | All resources share a name prefix. Public subnets, no EFS. |
+| [anyscale-v2-existing-s3](anyscale-v2-existing-s3/README.md) | Uses your S3 bucket. Public subnets and EFS. |
+| [anyscale-v2-existing-vpc](anyscale-v2-existing-vpc/README.md) | Uses your VPC and subnets, and creates no S3 gateway endpoint. EFS. |
+| [anyscale-v2-kitchensink](anyscale-v2-kitchensink/README.md) | Sets as many options as can work together. Private subnets with NAT gateways, EFS, and MemoryDB for head node high availability. |
+| [anyscale-v2-kms](anyscale-v2-kms/README.md) | Creates a KMS key that encrypts S3 and EFS. Public subnets. |
+| [anyscale-v2-privatesubnets](anyscale-v2-privatesubnets/README.md) | Private subnets with NAT gateways, EFS, and MemoryDB for head node high availability. You need a VPN or another private route to the clusters. |
+| [anyscale-v2](anyscale-v2/README.md) | The exception: you register the cloud with the Anyscale CLI, without an explicit external ID. Fewest inputs, public subnets and EFS. |
 
 <!-- BEGINNING OF PRE-COMMIT-TERRAFORM DOCS HOOK -->
 <!-- END OF PRE-COMMIT-TERRAFORM DOCS HOOK -->

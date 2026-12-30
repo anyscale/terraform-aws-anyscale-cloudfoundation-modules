@@ -7,6 +7,7 @@
 #     - VPC Security Groups
 #     - EFS
 #     - MemoryDB
+#   Then registers it as a private Anyscale Cloud in cloud.tf
 # ---------------------------------------------------------------------------------------------------------------------
 locals {
   full_tags = merge(
@@ -35,7 +36,7 @@ module "aws_anyscale_v2_kitchen_sink" {
   common_prefix = "anyscale-kitchensink-"
 
   anyscale_cloud_id    = var.anyscale_cloud_id
-  anyscale_org_id      = var.anyscale_org_id
+  anyscale_org_id      = data.anyscale_organization.current.id
   anyscale_external_id = var.anyscale_external_id
 
   # --------------------------
@@ -152,4 +153,21 @@ module "aws_anyscale_v2_kitchen_sink" {
   anyscale_memorydb_parameter_group_description = "MemoryDB Parameter Group for Anyscale Services"
   anyscale_memorydb_subnet_group_name           = "anyscale-ks-sg"
   anyscale_memorydb_subnet_group_description    = "MemoryDB Subnet Group for Anyscale Services"
+}
+
+# Anyscale looks up the cluster's ARN and endpoint with the control plane role, and the
+# module's own policies don't allow that. This grant names only this deployment's cluster.
+resource "aws_iam_role_policy" "memorydb_describe" {
+  name = "memorydb-describe-clusters"
+  role = basename(module.aws_anyscale_v2_kitchen_sink.anyscale_iam_role_arn)
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "ReadMemoryDB"
+      Effect   = "Allow"
+      Action   = "memorydb:DescribeClusters"
+      Resource = module.aws_anyscale_v2_kitchen_sink.anyscale_memorydb_cluster_arn
+    }]
+  })
 }

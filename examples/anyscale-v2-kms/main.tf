@@ -1,11 +1,13 @@
 # ---------------------------------------------------------------------------------------------------------------------
-# Create core Anyscale v2 Stack resources with minimal parameters but a common name
+# Create core Anyscale v2 Stack resources with a KMS key for S3 and EFS
 #   Creates a v2 stack including
+#     - KMS Key and key policy
 #     - IAM Roles
-#     - S3 Bucket
+#     - S3 Bucket encrypted with the KMS Key
 #     - VPC with publicly routed subnets (no private subnets)
 #     - VPC Security Groups
-#     - EFS
+#     - EFS encrypted with the KMS Key
+#   Then registers it as an Anyscale Cloud in cloud.tf
 # ---------------------------------------------------------------------------------------------------------------------
 locals {
   full_tags = merge(tomap({
@@ -89,9 +91,10 @@ module "aws_anyscale_v2_kms" {
   source = "../.." #this should be changed if executing this example outside of this repository
   tags   = local.full_tags
 
-  anyscale_deploy_env = var.anyscale_deploy_env
-  anyscale_cloud_id   = var.anyscale_cloud_id
-  anyscale_org_id     = var.anyscale_org_id
+  anyscale_deploy_env  = var.anyscale_deploy_env
+  anyscale_cloud_id    = var.anyscale_cloud_id
+  anyscale_org_id      = data.anyscale_organization.current.id
+  anyscale_external_id = var.anyscale_external_id
 
   create_cluster_node_cloudwatch_policy = true
 
